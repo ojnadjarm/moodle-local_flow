@@ -50,10 +50,11 @@ The courses start in the states a real site has:
 1. Log in as `lf_manager` and open **Paths** (the fixture prints the URL; it is also a tab of the category's page).
 2. **New path** opens the wizard:
    - name it and keep **One after another**;
-   - search "Onboarding" and add the 5 courses; drag or use the arrows to order them;
+   - search "Onboarding" and add the 5 Onboarding courses; drag or use the arrows to order them;
    - **Finished when**, per course: **Course completion** where the course has criteria (Onboarding 4 and 5), else
      **These activities**, listing only activities with completion conditions, each with its condition in words; the
-     others are greyed with a **Set completion** link. Path flow never changes completion settings;
+     others are greyed with a **Set completion** link. Path flow never changes completion settings, so Onboarding 1 and 3
+     are flagged: nothing in Moodle can finish them yet. **Back**, and take Onboarding 1 and 3 out;
    - **Who**: **Pick a cohort**, "New starters" (or **Create a cohort** from people you add); **Next course**: Open, **Hidden until the previous course is finished** (default) or
      **Not enrolled until the previous course is finished**, with a preview of what a learner sees; dates are optional.
 3. **Save** writes the path after one confirm; **See what changes** shows, course by course, the enrolment of

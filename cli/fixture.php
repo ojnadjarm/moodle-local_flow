@@ -30,7 +30,6 @@ require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 require_once($CFG->dirroot . '/group/lib.php');
 require_once($CFG->libdir . '/completionlib.php');
-require_once($CFG->dirroot . '/completion/criteria/completion_criteria_date.php');
 
 [$options] = cli_get_params(['help' => false], ['h' => 'help']);
 if ($options['help']) {

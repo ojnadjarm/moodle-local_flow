@@ -217,7 +217,7 @@ final class fixture {
         $data = (object) ([
             'modulename' => $modname, 'course' => $course->id, 'section' => $section, 'name' => $name, 'visible' => 1,
             'introeditor' => ['text' => $name, 'format' => FORMAT_HTML, 'itemid' => 0],
-            'intro' => $name, 'introformat' => FORMAT_HTML,
+            'intro' => $name, 'introformat' => FORMAT_HTML, 'cmidnumber' => '',
             'completion' => $tracked ? COMPLETION_TRACKING_MANUAL : COMPLETION_TRACKING_NONE,
             'content' => '<p>' . s($name) . '</p>', 'contentformat' => FORMAT_HTML, 'display' => 0, 'printintro' => 0,
             'printlastmodified' => 0,
@@ -243,7 +243,8 @@ final class fixture {
             $this->activity($course, 'page', 1, 'Read me first', true);
             $this->activity($course, 'page', 1, 'Meet the team', true);
             $this->activity($course, 'quiz', 2, 'Check-in quiz', true, ['grade' => 10, 'quizpassword' => '',
-                'preferredbehaviour' => 'deferredfeedback', 'timeopen' => 0, 'timeclose' => 0]);
+                'preferredbehaviour' => 'deferredfeedback', 'timeopen' => 0, 'timeclose' => 0, 'questiondecimalpoints' => -1,
+                'decimalpoints' => 2]);
             $this->activity($course, 'assign', 3, 'Write your intro', true, ['submissiondrafts' => 0,
                 'requiresubmissionstatement' => 0, 'sendnotifications' => 0, 'sendlatenotifications' => 0, 'duedate' => 0,
                 'cutoffdate' => 0, 'gradingduedate' => 0, 'allowsubmissionsfromdate' => 0, 'grade' => 100, 'teamsubmission' => 0,
@@ -288,7 +289,11 @@ final class fixture {
             $json = json_encode(['op' => '&', 'showc' => [true], 'c' => [['type' => 'completion', 'cm' => (int) $old->coursemodule,
                 'e' => COMPLETION_COMPLETE]]]);
             $DB->set_field('course_modules', 'availability', $json, ['id' => $notes->id]);
-            course_delete_module($old->coursemodule);
+            if (method_exists(\core_courseformat\local\cmactions::class, 'delete')) {
+                \core_courseformat\formatactions::cm($course->id)->delete($old->coursemodule);
+            } else {
+                course_delete_module($old->coursemodule);
+            }
             rebuild_course_cache($course->id, true);
         }
     }
@@ -324,11 +329,11 @@ final class fixture {
         $hascriteria = $DB->record_exists('course_completion_criteria', ['course' => $course->id]);
         if ($kind === 'handmade' && !$hascriteria) {
             $data = (object) ['id' => $course->id, 'criteria_date' => 1, 'criteria_date_value' => time() + 30 * DAYSECS];
-            (new \completion_criteria_date())->update_config($data);
+            \completion_criteria::factory(['criteriatype' => COMPLETION_CRITERIA_TYPE_DATE])->update_config($data);
         }
         if ($kind === 'locked' && !$hascriteria) {
             $data = (object) ['id' => $course->id, 'criteria_activity' => array_fill_keys($cmids, 1)];
-            (new \completion_criteria_activity())->update_config($data);
+            \completion_criteria::factory(['criteriatype' => COMPLETION_CRITERIA_TYPE_ACTIVITY])->update_config($data);
             $learner = $users['lf_learner6'];
             $this->enrol($course, $learner, 'student');
             $cm = get_fast_modinfo($course->id)->get_cm(reset($cmids));

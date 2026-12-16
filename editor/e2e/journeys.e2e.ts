@@ -29,7 +29,7 @@ test('a teacher puts sections in order, the learner sees the lock, undo opens it
 
 test('a manager builds a 3-course path, the learner finishes course 1 and course 2 is up next', async ({ browser }) => {
   let page = await logIn(browser, 'lf_manager');
-  const first = await courseId(page, 'LF-ONB1');
+  const first = await courseId(page, 'LF-ONB2');
   const category = /category-(\d+)/.exec((await page.getAttribute('body', 'class')) ?? '')?.[1];
   await page.goto(`/course/index.php?categoryid=${category}`);
   const contextid = await page.evaluate(() => (window as unknown as { M: { cfg: { contextid: number } } }).M.cfg.contextid);
@@ -38,7 +38,7 @@ test('a manager builds a 3-course path, the learner finishes course 1 and course
   await page.fill('#lf-wz-name', 'Starter path');
   const next = page.locator('.lf-wizard__foot .lf-btn--primary');
   await next.click();
-  for (const name of ['Onboarding 1', 'Onboarding 2', 'Onboarding 3']) {
+  for (const name of ['Onboarding 2', 'Onboarding 4', 'Onboarding 5']) {
     await page.fill('#lf-course-search', name);
     await page.locator('.lf-result').first().click();
   }
@@ -61,7 +61,7 @@ test('a manager builds a 3-course path, the learner finishes course 1 and course
   }
   await page.getByRole('menuitem', { name: 'My paths' }).click();
   const path = page.locator('[data-region="local-flow-mypath"]', { hasText: 'Starter path' });
-  await expect(path.locator('li[data-state="done"]')).toContainText('Onboarding 1');
-  await expect(path.locator('li[data-state="upnext"]')).toContainText('Onboarding 2');
+  await expect(path.locator('li[data-state="done"]')).toContainText('Onboarding 2');
+  await expect(path.locator('li[data-state="upnext"]')).toContainText('Onboarding 4');
   await expect(path.locator('li[data-state="upnext"] a.btn')).toContainText('Continue');
 });
