@@ -90,14 +90,7 @@ abstract class availability_target implements target_writer {
         return (new writer())->write($keep, $this->port);
     }
 
-    /**
-     * Gates of the new state the flow added, plus those it owned before and kept.
-     *
-     * @param string|null $before State before the write
-     * @param string|null $after State written
-     * @param array $owned What the flow owned before
-     * @return array Owner data
-     */
+    #[\Override]
     public function owned_after(?string $before, ?string $after, array $owned): array {
         $reader = new reader();
         $was = array_map(fn(gate $g) => $g->to_array(), $reader->read($before, $this->port));
@@ -110,5 +103,12 @@ abstract class availability_target implements target_writer {
             }
         }
         return ['gates' => $gates];
+    }
+
+    #[\Override]
+    public function owned_left(?string $state, array $owned): array {
+        $now = array_map(fn(gate $g) => $g->to_array(), (new reader())->read($state, $this->port));
+        $gates = array_values(array_filter($owned['gates'] ?? [], fn($g) => in_array($g, $now)));
+        return $gates ? ['gates' => $gates] : [];
     }
 }

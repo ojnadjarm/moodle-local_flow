@@ -26,6 +26,10 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['courseflow'] = 'Course flow';
 $string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
+$string['event:flow_applied'] = 'Flow applied';
+$string['event:flow_undone'] = 'Flow change undone';
+$string['event:path_created'] = 'Path created';
+$string['event:path_deleted'] = 'Path deleted';
 $string['pluginname'] = 'Path flow';
 $string['privacy:metadata:local_flow'] = 'Course flows and paths.';
 $string['privacy:metadata:local_flow:name'] = 'The name of the flow or path.';
@@ -35,6 +39,7 @@ $string['privacy:metadata:local_flow_revision'] = 'Changes applied to Moodle by 
 $string['privacy:metadata:local_flow_revision:summary'] = 'What the change did, in plain words.';
 $string['privacy:metadata:local_flow_revision:timecreated'] = 'When the change was applied.';
 $string['privacy:metadata:local_flow_revision:userid'] = 'The user who applied or undid the change.';
+$string['undosummary'] = 'Undo: {$a}';
 $string['words:afterdone'] = 'after {$a->what} is done';
 $string['words:afterfinished'] = 'after {$a->what} is finished';
 $string['words:afterpassed'] = 'after {$a->what} is passed';

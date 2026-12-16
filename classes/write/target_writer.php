@@ -88,4 +88,13 @@ interface target_writer {
      * @return array
      */
     public function owned_after(?string $before, ?string $after, array $owned): array;
+
+    /**
+     * Owner data still true for a state, after undo; empty when the flow owns nothing there any more.
+     *
+     * @param string|null $state State now
+     * @param array $owned Owner data recorded
+     * @return array
+     */
+    public function owned_left(?string $state, array $owned): array;
 }
