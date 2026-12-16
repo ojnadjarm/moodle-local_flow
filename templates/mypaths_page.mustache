@@ -23,12 +23,14 @@
     {
         "haspaths": true,
         "paths": [{
-            "id": 1, "name": "Onboarding", "summary": "1 of 2 courses done", "progress": 50, "anyorder": true,
+            "id": 1, "name": "Onboarding", "summary": "1 of 2 courses done", "progress": 50, "anyorder": false, "inorder": true,
             "courses": [
                 {"number": 1, "name": "Basics", "url": "#", "state": "done", "chip": "Done", "chipclass": "bg-success text-white",
                  "reason": "", "progress": 100, "upnext": false},
                 {"number": 2, "name": "Tools", "url": "#", "state": "upnext", "chip": "Up next", "chipclass": "bg-primary text-white",
-                 "reason": "", "progress": 0, "upnext": true}
+                 "reason": "", "progress": 0, "upnext": true},
+                {"number": 3, "name": "Team", "url": "", "state": "waiting", "chip": "Locked", "chipclass": "bg-dark text-white",
+                 "reason": "After “Tools” is finished", "progress": 0, "upnext": false, "locked": true}
             ]
         }]
     }
@@ -47,6 +49,7 @@
                     <div class="progress-bar bg-success" style="width: {{progress}}%"></div>
                 </div>
                 {{#anyorder}}<p class="text-muted small mt-2 mb-0">{{#str}}mypaths:anyorder, local_flow{{/str}}</p>{{/anyorder}}
+                {{#inorder}}<p class="text-muted small mt-2 mb-0">{{#str}}mypaths:inorder, local_flow{{/str}}</p>{{/inorder}}
             </div>
             <ol class="list-group list-group-flush">
                 {{#courses}}
@@ -56,7 +59,8 @@
                                 <span class="text-muted fw-bold" aria-hidden="true">{{number}}</span>
                                 <div class="flex-grow-1" style="min-width: 0">
                                     <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <a class="fw-bold" href="{{url}}">{{name}}</a>
+                                        {{#url}}<a class="fw-bold" href="{{url}}">{{name}}</a>{{/url}}
+                                        {{^url}}<span class="fw-bold text-muted">{{name}}</span>{{/url}}
                                         <span class="badge {{chipclass}}">{{chip}}</span>
                                     </div>
                                     {{#reason}}<div class="small text-muted">{{reason}}</div>{{/reason}}

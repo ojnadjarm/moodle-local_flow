@@ -79,16 +79,18 @@ class search_courses extends external_api {
                 'siteenabled' => new external_value(PARAM_BOOL, 'Site tracks what learners finish'),
                 'enabled' => new external_value(PARAM_BOOL, 'Course tracks what learners finish'),
                 'activities' => new external_value(PARAM_INT, 'Activities that can count'),
-                'markable' => new external_value(PARAM_INT, 'Activities learners can mark done'),
-                'locked' => new external_value(PARAM_BOOL, 'Learners already have progress'),
-                'custom' => new external_value(PARAM_BOOL, 'Has its own rule for being finished'),
+                'markable' => new external_value(PARAM_INT, 'Activities with completion conditions'),
+                'criteria' => new external_value(PARAM_BOOL, 'The course has completion criteria'),
+                'url' => new external_value(PARAM_URL, 'Course completion settings'),
             ]),
             'activities' => new external_multiple_structure(new external_single_structure([
                 'id' => new external_value(PARAM_INT, 'Course module id'),
                 'name' => new external_value(PARAM_TEXT, 'Name'),
                 'modname' => new external_value(PARAM_PLUGIN, 'Module'),
                 'icon' => module_icon::structure(),
-                'tracked' => new external_value(PARAM_BOOL, 'Learners can mark it done'),
+                'tracked' => new external_value(PARAM_BOOL, 'Has completion conditions'),
+                'conditions' => new external_multiple_structure(new external_value(PARAM_TEXT, 'Condition in Moodle\'s words')),
+                'url' => new external_value(PARAM_URL, 'Activity settings'),
             ])),
         ]));
     }

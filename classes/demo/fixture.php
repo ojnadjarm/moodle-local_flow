@@ -24,7 +24,6 @@
 
 namespace local_flow\demo;
 
-use local_flow\path\moodle_completion_adapter;
 use local_flow\service\path_service;
 use local_flow\store\flow_repository;
 
@@ -328,8 +327,8 @@ final class fixture {
             (new \completion_criteria_date())->update_config($data);
         }
         if ($kind === 'locked' && !$hascriteria) {
-            (new moodle_completion_adapter())->write_criteria($course->id, ['activities' => $cmids,
-                'aggregation' => 1, 'activityaggregation' => 1, 'other' => []]);
+            $data = (object) ['id' => $course->id, 'criteria_activity' => array_fill_keys($cmids, 1)];
+            (new \completion_criteria_activity())->update_config($data);
             $learner = $users['lf_learner6'];
             $this->enrol($course, $learner, 'student');
             $cm = get_fast_modinfo($course->id)->get_cm(reset($cmids));

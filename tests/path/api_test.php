@@ -27,7 +27,6 @@ namespace local_flow;
 use local_flow\model\flow;
 use local_flow\model\gate;
 use local_flow\model\source;
-use local_flow\path\moodle_completion_adapter;
 use local_flow\path\path_reader;
 use local_flow\path\path_state;
 use local_flow\service\course_flow_service;
@@ -61,8 +60,8 @@ final class api_test extends \advanced_testcase {
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1] + $options);
         $page = $gen->create_module('page', ['course' => $course->id, 'completion' => COMPLETION_TRACKING_MANUAL]);
-        (new moodle_completion_adapter())->write_criteria($course->id, ['activities' => [$page->cmid], 'aggregation' => 1,
-            'activityaggregation' => 1, 'other' => []]);
+        $data = (object) ['id' => $course->id, 'criteria_activity' => [$page->cmid => 1]];
+        (new \completion_criteria_activity())->update_config($data);
         return [$course, get_fast_modinfo($course->id)->get_cm($page->cmid)];
     }
 

@@ -3,12 +3,14 @@
   import AfterField from './AfterField.svelte';
   import Chip from './Chip.svelte';
   import DateField from './DateField.svelte';
+  import FinishedField from './FinishedField.svelte';
   import type { Command } from '../model/commands';
   import type { Flow, Loaded } from '../model/types';
   import { stepKey } from '../model/types';
   import { gatesOf, stepOf } from '../model/graph';
   import type { Issue } from '../model/validate';
-  import { defaultPick, describe, finishedRule, groupName, health, iconOf, nameOf, sourceChoices } from './viewmodel';
+  import { describe, health, iconOf, nameOf, sourceChoices } from './viewmodel';
+  import { finishedRule, type FinishedRule } from '../model/finished';
   import { t } from '../strings';
 
   let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove }: {
@@ -22,20 +24,14 @@
   const target = $derived(!path ? loaded.targets?.find((x) => x.key === selected) : undefined);
   const status = $derived(step ? describe(loaded, step, issues, conflicts) : null);
   const mine = $derived(issues.filter((i) => i.key === selected));
-  const rule = $derived(step && path ? finishedRule(flow, step, course) : null);
+  const rule = $derived(step && path ? finishedRule(step, course) : null);
   const hiddenUntil = $derived(step ? step.gates.some((g) => !g.show && g.type !== 'custom') : false);
   const onlyfor = $derived(step ? gatesOf(step, 'onlyfor')[0] : undefined);
   const id = (name: string): string => `lf-${name}-${selected.replace(':', '-')}`;
 
-  const setRule = (type: 'all' | 'these' | 'keep'): void => {
-    if (!step || !course) return;
-    const cmids = rule?.cmids.length ? rule.cmids : defaultPick(course);
-    dispatch({ type: 'stepsettings', key: selected, settings: { finished: type === 'these' ? { type, cmids } : { type } } });
-  };
-  const toggleActivity = (cmid: number, on: boolean): void => {
-    const cmids = (rule?.cmids ?? []).filter((x) => x !== cmid);
-    if (on) cmids.push(cmid);
-    dispatch({ type: 'stepsettings', key: selected, settings: { finished: { type: 'these', cmids } } });
+  const setRule = (rule: FinishedRule): void => {
+    const finished = rule.type === 'course' ? { type: rule.type } : { type: rule.type, cmids: rule.cmids };
+    dispatch({ type: 'stepsettings', key: selected, settings: { finished } });
   };
 </script>
 
@@ -49,17 +45,14 @@
       <Chip status={status.status} words={status.words} />
       {#if course}<p class="lf-help">{health(course)}</p>{/if}
       {#if target && target.kind === 'cm' && !target.tracked}
-        <p class="lf-help">{t(step.settings['track'] === true ? 'ui:willtrack' : 'ui:nottracked')}</p>
+        <p class="lf-help">{t('ui:nottracked')}{#if target.url}&nbsp;<a href={target.url} target="_blank" rel="noopener">{t('ui:setcompletion')}</a>{/if}</p>
       {/if}
     </header>
 
     {#each mine as issue (issue.rule + (issue.about ?? ''))}
       <div class="lf-alert lf-alert--issue">
         <p>{t(`ui:issue:${issue.rule}`, issue.about ?? '')}</p>
-        {#if issue.fix?.length && !readonly}
-          <button type="button" class="lf-btn" onclick={() => dispatch({ type: 'track', keys: issue.fix ?? [] })}>{t('ui:fixtrack')}</button>
-          <p class="lf-help">{t('ui:fixtrackhelp')}</p>
-        {/if}
+        {#if issue.url}<a href={issue.url} target="_blank" rel="noopener">{t('ui:setcompletion')}</a>{/if}
       </div>
     {/each}
     {#if conflicts.has(selected)}
@@ -72,28 +65,7 @@
     {/if}
 
     {#if path && rule && course}
-      <fieldset class="lf-field">
-        <legend>{t('ui:finishedwhen')}</legend>
-        {#each [['all', 'ui:allactivities'], ['these', 'ui:theseactivities'], ['keep', 'ui:keeprule']] as [value, label] (value)}
-          <label class="lf-radio">
-            <input type="radio" name={id('finished')} {value} checked={rule.type === value} disabled={readonly || course.health.locked}
-              onchange={() => setRule(value as 'all' | 'these' | 'keep')} />
-            {t(label ?? '')}
-          </label>
-        {/each}
-        {#if rule.type === 'these'}
-          <ul class="lf-checks">
-            {#each course.activities as a (a.id)}
-              <li><label class="lf-check">
-                <input type="checkbox" checked={rule.cmids.includes(a.id)} disabled={readonly || course.health.locked}
-                  onchange={(e) => toggleActivity(a.id, e.currentTarget.checked)} />
-                <ActivityIcon icon={a.icon} size={18} /><span>{a.name}</span>
-                {#if !a.tracked}<span class="lf-help">· {t('ui:nottracked')}</span>{/if}
-              </label></li>
-            {/each}
-          </ul>
-        {/if}
-      </fieldset>
+      <FinishedField {course} {rule} {readonly} idbase={id('fw')} onchange={setRule} />
     {/if}
 
     <AfterField {loaded} {step} choices={sourceChoices(loaded, flow, selected)} {path} {readonly} {dispatch} />

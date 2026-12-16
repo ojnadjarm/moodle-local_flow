@@ -260,3 +260,22 @@
   .lf-steps__item:not([aria-current]) { padding-right: 4px; }
   .lf-steps__item:not([aria-current]) .lf-steps__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+.lf-choices--stack { grid-template-columns: 1fr; }
+.lf-check--off { cursor: default; color: var(--lf-muted); }
+.lf-check--off .lf-modicon { filter: grayscale(1); opacity: .55; }
+.lf-picked { margin-top: 2px; }
+.lf-picks { gap: 8px; }
+.lf-sees { margin: 4px 0 0; padding: 12px; border: 1px dashed var(--lf-line); border-radius: 8px; background: var(--lf-panel); }
+.lf-sees__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.lf-sees__card { padding: 8px 10px; border: 1px solid var(--lf-line); border-radius: 6px; background: var(--lf-bg); min-width: 0; }
+.lf-sees__title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--lf-muted); }
+.lf-sees__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.lf-sees__list li { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-width: 0; }
+.lf-sees__list li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-sees__course { padding: 3px 6px; border-left: 3px solid var(--lf-accent); background: var(--lf-accent-soft); border-radius: 3px; }
+.lf-sees__dim { color: var(--lf-muted); }
+.lf-sees__chip { flex: none; padding: 1px 6px; border-radius: 10px; font-size: 11px; background: var(--lf-line); color: var(--lf-text); }
+.lf-sees__chip--next { background: var(--lf-accent); color: #fff; }
+.lf-sees__chip--locked { background: var(--lf-text); color: #fff; }
+.lf-sees__teacher { margin: 0; font-size: 13px; }
+.lf-sees__teacher[data-mode="enrol"] { color: var(--lf-muted); }

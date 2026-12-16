@@ -46,22 +46,26 @@ class mypaths_page implements renderable, templatable {
     #[\Override]
     public function export_for_template(renderer_base $output): array {
         $chips = ['done' => 'bg-success text-white', 'upnext' => 'bg-primary text-white', 'open' => 'bg-info text-white',
-            'waiting' => 'bg-secondary text-dark'];
+            'waiting' => 'bg-secondary text-dark', 'locked' => 'bg-dark text-white'];
         $paths = [];
         foreach ($this->graphs as $graph) {
             $courses = [];
             foreach ($graph['steps'] as $step) {
-                $label = $step['state'] === 'waiting' ? 'later' : $step['state'];
+                $locked = $step['state'] === 'waiting' && $step['enforced'];
+                $label = $locked ? 'locked' : ($step['state'] === 'waiting' ? 'later' : $step['state']);
                 $courses[] = [
-                    'number' => $step['order'] + 1, 'name' => $step['name'], 'url' => $step['url'], 'state' => $step['state'],
-                    'chip' => get_string('state:' . $label, 'local_flow'), 'chipclass' => $chips[$step['state']],
+                    'number' => $step['order'] + 1, 'name' => $step['name'], 'url' => $locked ? '' : $step['url'],
+                    'state' => $step['state'], 'locked' => $locked,
+                    'chip' => get_string('state:' . $label, 'local_flow'),
+                    'chipclass' => $chips[$locked ? 'locked' : $step['state']],
                     'reason' => $step['reason'], 'progress' => $step['progress'], 'upnext' => $step['state'] === 'upnext',
                 ];
             }
             $done = count(array_filter($graph['steps'], fn($s) => $s['state'] === 'done'));
             $total = count($graph['steps']);
             $paths[] = [
-                'id' => $graph['id'], 'name' => $graph['name'], 'courses' => $courses, 'anyorder' => !$graph['enforced'],
+                'id' => $graph['id'], 'name' => $graph['name'], 'courses' => $courses,
+                'anyorder' => !$graph['enforced'], 'inorder' => $graph['enforced'],
                 'summary' => get_string('mypaths:summary', 'local_flow', ['done' => $done, 'total' => $total]),
                 'progress' => $total ? (int) round(100 * $done / $total) : 0,
             ];

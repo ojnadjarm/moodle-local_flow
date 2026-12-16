@@ -73,6 +73,19 @@ final class enrol_instance implements target_writer {
         return json_encode((object) $cohorts);
     }
 
+    /**
+     * A state without a cohort.
+     *
+     * @param string|null $current State now
+     * @param int $cohortid Cohort id
+     * @return string
+     */
+    public static function without_cohort(?string $current, int $cohortid): string {
+        $cohorts = self::cohorts($current);
+        unset($cohorts[$cohortid]);
+        return json_encode((object) $cohorts);
+    }
+
     #[\Override]
     public function kind(): string {
         return self::KIND;

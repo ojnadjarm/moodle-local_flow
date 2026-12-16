@@ -54,33 +54,39 @@ describe('validate', () => {
     expect(validate(store.flow)).toEqual([]);
   });
 
-  it('finds a step waiting on something that cannot be marked done', () => {
+  it('finds a step waiting on something without completion conditions, with a link to its settings', () => {
     const loaded = courseFlow();
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'cm:21', to: 'cm:22' });
     store.dispatch({ type: 'connect', from: 'section:1', to: 'section:2' });
-    expect(validate(store.flow, loaded)).toEqual([{ key: 'cm:22', rule: 'nottracked', about: 'Notes', fix: ['cm:21'] }]);
+    expect(validate(store.flow, loaded)).toEqual([{ key: 'cm:22', rule: 'nottracked', about: 'Notes',
+      url: 'https://moodle.test/course/modedit.php?update=21' }]);
   });
 
-  it('clears the issue once the fix lets learners mark it done', () => {
+  it('points a section without completion at its first activity, and offers no fix of its own', () => {
     const loaded = courseFlow();
     loaded.targets = loaded.targets!.map((t) => (t.kind === 'cm' && t.sectionid === 1 ? { ...t, tracked: false } : t));
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'section:1', to: 'section:2' });
-    const [issue] = validate(store.flow, loaded);
-    expect(issue).toEqual({ key: 'section:2', rule: 'nottracked', about: 'Welcome', fix: ['cm:11', 'cm:12'] });
-    store.dispatch({ type: 'track', keys: issue?.fix ?? [] });
-    expect(validate(store.flow, loaded)).toEqual([]);
-    expect(store.flow.steps.find((s) => s.instanceid === 11)?.settings['track']).toBe(true);
-    store.undo();
-    expect(validate(store.flow, loaded)).toHaveLength(1);
+    expect(validate(store.flow, loaded)).toEqual([{ key: 'section:2', rule: 'nottracked', about: 'Welcome',
+      url: 'https://moodle.test/course/modedit.php?update=11' }]);
+    expect(store.flow.steps.every((s) => s.settings['track'] === undefined)).toBe(true);
   });
 
   it('finds a course where nothing counts', () => {
     const loaded = pathFlow();
     loaded.courses = [course(1, 'Basics', 0), course(2, 'Tools'), course(3, 'Team')];
     const store = new FlowStore(loaded.flow);
-    store.dispatch({ type: 'stepsettings', key: 'course:2', settings: { finished: { type: 'these', cmids: [] } } });
+    store.dispatch({ type: 'stepsettings', key: 'course:2', settings: { finished: { type: 'activities', cmids: [] } } });
     expect(validate(store.flow, loaded).map((i) => [i.key, i.rule])).toEqual([['course:1', 'nothingcounts'], ['course:2', 'nothingcounts']]);
+  });
+
+  it('changes the lock of a saved path and undoes it', () => {
+    const loaded = pathFlow();
+    const store = new FlowStore(loaded.flow);
+    store.dispatch({ type: 'policy', policy: 'enrol' });
+    expect(store.flow.accesspolicy).toBe('enrol');
+    store.undo();
+    expect(store.flow.accesspolicy).toBe('open');
   });
 });

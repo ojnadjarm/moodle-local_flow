@@ -112,9 +112,9 @@ final class flow_functions_test extends \core_external\tests\externallib_testcas
     }
 
     /**
-     * A section nobody can mark done waits on the fix: Apply turns on manual completion and keeps it when the flow goes off.
+     * A section nobody can mark done is refused with its reason; the activity's completion is never changed.
      */
-    public function test_mark_as_done_fix(): void {
+    public function test_untracked_activity_left_alone(): void {
         global $DB;
         [$course, $page, $other, $port, $teacher] = $this->setup_course();
         $this->setUser($teacher);
@@ -130,21 +130,13 @@ final class flow_functions_test extends \core_external\tests\externallib_testcas
                 $flow['steps'][$i]['settings'] = ['track' => true];
             }
         }
-        $preview = preview_flow::execute('course', $course->id, json_encode($flow));
-        $preview = \core_external\external_api::clean_returnvalue(preview_flow::execute_returns(), $preview);
-        $kinds = array_column($preview['writes'], 'kind');
-        sort($kinds);
-        $this->assertSame(['availability_cm', 'cm_completion'], $kinds);
-
-        apply_flow::execute('course', $course->id, json_encode($flow));
-        $this->assertEquals(COMPLETION_TRACKING_MANUAL, $DB->get_field('course_modules', 'completion', ['id' => $other->cmid]));
-        $this->assertStringContainsString((string) $other->cmid, (string) $port->current('cm:' . $page->cmid));
-
-        $flow = json_decode(get_flow::execute('course', $course->id)['json'], true)['flow'];
-        $flow['mode'] = 'free';
-        apply_flow::execute('course', $course->id, json_encode($flow));
-        $this->assertNull($port->current('cm:' . $page->cmid));
-        $this->assertEquals(COMPLETION_TRACKING_MANUAL, $DB->get_field('course_modules', 'completion', ['id' => $other->cmid]));
+        try {
+            apply_flow::execute('course', $course->id, json_encode($flow));
+            $this->fail('Applied a section nobody can finish');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:sectionnottracked', $e->errorcode);
+        }
+        $this->assertEquals(COMPLETION_TRACKING_NONE, $DB->get_field('course_modules', 'completion', ['id' => $other->cmid]));
     }
 
     /**

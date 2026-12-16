@@ -28,9 +28,7 @@ use local_flow\availability\compiler;
 use local_flow\availability\reader;
 use local_flow\availability\writer;
 use local_flow\course\course_port;
-use local_flow\course\pending_tracking;
 use local_flow\model\flow;
-use local_flow\write\cm_completion;
 use local_flow\write\planned_write;
 use local_flow\write\writer_registry;
 
@@ -86,7 +84,7 @@ final class planner {
     }
 
     /**
-     * Wanted restrictions per section and activity of a course flow, and the "mark as done" fixes it asks for.
+     * Wanted restrictions per section and activity of a course flow.
      *
      * @param flow $flow Wanted flow
      * @param course_port $port Course port
@@ -95,16 +93,6 @@ final class planner {
     public static function course_wants(flow $flow, course_port $port): array {
         $names = array_column($port->targets(), 'name', 'key');
         $wants = [];
-        $track = [];
-        foreach ($port->targets() as $target) {
-            $step = $flow->step($target['key']);
-            if ($target['kind'] === 'cm' && !$target['tracked'] && !empty($step?->settings['track'])) {
-                $track[] = $target['id'];
-                $wants[] = ['kind' => cm_completion::KIND, 'targetid' => $target['id'], 'label' => $target['name'],
-                    'after' => json_encode(['completion' => COMPLETION_TRACKING_MANUAL]), 'courseid' => $port->courseid()];
-            }
-        }
-        $port = $track ? new pending_tracking($port, $track) : $port;
         foreach ((new compiler())->compile($flow, $port) as $key => $gates) {
             if (!isset($names[$key])) {
                 continue;

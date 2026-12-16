@@ -29,17 +29,16 @@ use local_flow\model\gate;
 use local_flow\model\step;
 use local_flow\path\cohort_enrolment_adapter;
 use local_flow\path\completion_port;
-use local_flow\path\course_gate;
 use local_flow\path\enrolment_port;
-use local_flow\path\finished_when;
+use local_flow\path\gates;
+use local_flow\path\lock_enrolment;
 use local_flow\path\moodle_completion_adapter;
-use local_flow\path\open_gate;
 use local_flow\store\flow_repository;
 use local_flow\store\owned_ledger;
 use local_flow\store\revision_repository;
 use local_flow\write\course_field;
-use local_flow\write\criteria;
 use local_flow\write\enrol_instance;
+use local_flow\write\lock_instance;
 use local_flow\write\writer_registry;
 
 /**
@@ -54,7 +53,6 @@ final class path_service {
      *
      * @param completion_port $completion Completion port
      * @param enrolment_port $enrolment Enrolment port
-     * @param course_gate $gate Access policy
      * @param flow_repository $repository Flow tables
      */
     public function __construct(
@@ -62,8 +60,6 @@ final class path_service {
         private readonly completion_port $completion = new moodle_completion_adapter(),
         /** @var enrolment_port Enrolment port. */
         private readonly enrolment_port $enrolment = new cohort_enrolment_adapter(),
-        /** @var course_gate Access policy. */
-        private readonly course_gate $gate = new open_gate(),
         /** @var flow_repository Flow tables. */
         private readonly flow_repository $repository = new flow_repository(),
     ) {
@@ -110,7 +106,7 @@ final class path_service {
         $data['id'] = $stored?->id ?? 0;
         $data['contextid'] = $stored?->contextid ?? $context->id;
         $data['courseid'] = 0;
-        $data['accesspolicy'] = $stored?->accesspolicy ?? open_gate::POLICY;
+        $data['accesspolicy'] = self::policy($data, $stored?->accesspolicy ?? gates::DEFAULT);
         $data['name'] = trim((string) ($data['name'] ?? '')) ?: get_string('untitledpath', 'local_flow');
         $path = flow::from_array($data);
         $known = $stored ? array_keys($stored->steps()) : [];
@@ -128,6 +124,18 @@ final class path_service {
             ])->trigger();
         }
         return $saved;
+    }
+
+    /**
+     * The access policy the editor sent when it is a known one, else the fallback.
+     *
+     * @param array $data Editor data
+     * @param string $fallback Policy kept
+     * @return string
+     */
+    private static function policy(array $data, string $fallback): string {
+        $policy = (string) ($data['accesspolicy'] ?? '');
+        return in_array($policy, gates::POLICIES, true) ? $policy : $fallback;
     }
 
     /**
@@ -236,19 +244,19 @@ final class path_service {
         $wanted = flow::from_array($data);
         $steps = array_map(fn(step $s) => $s->with(['needsupdate' => false]), array_values($wanted->steps()));
         return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $stored->id, 'contextid' => $stored->contextid,
-            'courseid' => 0, 'accesspolicy' => $stored->accesspolicy, 'mode' => flow::MODE_GUIDED]);
+            'courseid' => 0, 'accesspolicy' => self::policy($data, $stored->accesspolicy), 'mode' => flow::MODE_GUIDED]);
     }
 
     /**
-     * Wanted writes per course: what finishes it, the "mark as done" fix, dates, the group of people.
+     * Wanted writes per course: the lock first (so nobody's last enrolment goes), dates, the group of people.
+     * Completion is only read, never written.
      *
      * @param flow $path Wanted path
      * @return array[] Wants
      */
     public function wants(flow $path): array {
         global $DB;
-        $ledger = new owned_ledger();
-        $finished = new finished_when($this->completion);
+        $gate = gates::of($path->accesspolicy);
         $wants = [];
         foreach ($path->steps() as $step) {
             $course = $DB->get_record('course', ['id' => $step->instanceid]);
@@ -256,49 +264,40 @@ final class path_service {
                 continue;
             }
             $label = format_string($course->fullname);
-            $rule = $step->settings['finished'] ?? $path->settings['finished'] ?? ['type' => finished_when::ALL];
-            $owns = $path->id && $ledger->get($path->id, criteria::KIND, (int) $course->id);
-            $own = $finished->wants((int) $course->id, $label, $rule, (bool) $owns);
             $dates = array_filter([
                 'startdate' => $step->gates_of(gate::STARTS)[0]->time ?? null,
                 'enddate' => $step->gates_of(gate::ENDS)[0]->time ?? null,
             ], fn($t) => $t !== null);
             if ($dates) {
-                $own = $this->with_fields($own, (int) $course->id, $label, $dates);
+                $merged = array_merge($this->completion->fields((int) $course->id), $dates);
+                ksort($merged);
+                $wants[] = ['kind' => course_field::KIND, 'targetid' => (int) $course->id, 'label' => $label,
+                    'after' => json_encode($merged), 'courseid' => (int) $course->id];
             }
             if ($path->cohortid) {
-                $current = (new enrol_instance($this->enrolment))->current((int) $course->id);
-                $own[] = ['kind' => enrol_instance::KIND, 'targetid' => (int) $course->id, 'label' => $label,
-                    'after' => enrol_instance::with_cohort($current, $path->cohortid), 'courseid' => (int) $course->id];
+                $wants[] = ['kind' => enrol_instance::KIND, 'targetid' => (int) $course->id, 'label' => $label,
+                    'after' => $this->cohort_after($path, (int) $course->id, $gate->locks($step)), 'courseid' => (int) $course->id];
             }
-            array_push($wants, ...$own);
         }
-        return array_merge($wants, $this->gate->plan($path));
+        return array_merge($gate->plan($path), $wants);
     }
 
     /**
-     * Wants with course fields merged into one course_field want.
+     * The cohorts a course should have: the path's cohort, or for a locked course not the one the path added.
      *
-     * @param array[] $wants Wants of one course
+     * @param flow $path Path
      * @param int $courseid Course id
-     * @param string $label Course name
-     * @param array $fields Fields to set
-     * @return array[]
+     * @param bool $locked The course is held back by the lock
+     * @return string
      */
-    private function with_fields(array $wants, int $courseid, string $label, array $fields): array {
-        foreach ($wants as $i => $want) {
-            if ($want['kind'] === course_field::KIND) {
-                $merged = array_merge(json_decode($want['after'], true), $fields);
-                ksort($merged);
-                $wants[$i]['after'] = json_encode($merged);
-                return $wants;
-            }
+    private function cohort_after(flow $path, int $courseid, bool $locked): string {
+        $current = (new enrol_instance($this->enrolment))->current($courseid);
+        if (!$locked) {
+            return enrol_instance::with_cohort($current, $path->cohortid);
         }
-        $merged = array_merge($this->completion->fields($courseid), $fields);
-        ksort($merged);
-        array_unshift($wants, ['kind' => course_field::KIND, 'targetid' => $courseid, 'label' => $label,
-            'after' => json_encode($merged), 'courseid' => $courseid]);
-        return $wants;
+        $owned = (new owned_ledger())->get($path->id, enrol_instance::KIND, $courseid);
+        $instanceid = $owned->ownerdata['instances'][$path->cohortid] ?? null;
+        return $instanceid ? enrol_instance::without_cohort($current, $path->cohortid) : $current;
     }
 
     /**
@@ -311,7 +310,24 @@ final class path_service {
         if ($wanted->has_cycle()) {
             throw new \moodle_exception('error:cycle', 'local_flow');
         }
-        return (new planner($this->writers))->plan($this->wants($wanted));
+        $writes = (new planner($this->writers))->plan($this->wants($wanted));
+        return array_map(fn($w) => $w->kind === lock_instance::KIND ? $this->lock_impact($wanted, $w) : $w, $writes);
+    }
+
+    /**
+     * A lock write with the learners who can enter the course now but will not until they finish the course before.
+     *
+     * @param flow $path Wanted path
+     * @param \local_flow\write\planned_write $write Lock write
+     * @return \local_flow\write\planned_write
+     */
+    private function lock_impact(flow $path, \local_flow\write\planned_write $write): \local_flow\write\planned_write {
+        $step = $path->step('course:' . $write->courseid);
+        if (!$step || !$path->cohortid || !gates::of($path->accesspolicy)->locks($step)) {
+            return $write;
+        }
+        [$lose, $sampled] = (new lock_enrolment())->would_lose($path, $step, impact::CAP);
+        return $write->with_impact($lose, 0, $sampled);
     }
 
     /**
@@ -329,7 +345,7 @@ final class path_service {
             $wanted,
             $userid,
             get_string('summary:removed', 'local_flow'),
-            fn($owned) => $owned->kind !== \local_flow\write\cm_completion::KIND && !in_array((int) $owned->targetid, $kept)
+            fn($owned) => !in_array((int) $owned->targetid, $kept)
         );
         $writes = $this->preview($wanted);
         $courses = count(array_unique(array_map(fn($w) => $w->courseid, $writes)));

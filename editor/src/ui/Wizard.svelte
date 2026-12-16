@@ -1,14 +1,16 @@
 <script lang="ts">
-  import ActivityIcon from './ActivityIcon.svelte';
   import CourseSearch from './CourseSearch.svelte';
   import DateField from './DateField.svelte';
+  import FinishedField from './FinishedField.svelte';
+  import LockField from './LockField.svelte';
   import Icon from './Icon.svelte';
   import ReviewList from './ReviewList.svelte';
   import Sheet from './Sheet.svelte';
   import type { Confirm } from '../gateway/confirm';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Loaded, PlannedWrite } from '../model/types';
-  import { SCREENS, addCourse, blockers, moveCourse, startWizard, wizardFlow, type FinishedRule, type Shape } from '../model/wizard';
+  import { SCREENS, addCourse, blockers, moveCourse, startWizard, wizardFlow, type Shape } from '../model/wizard';
+  import { defaultRule } from '../model/finished';
   import { day, health } from './viewmodel';
   import { untrack } from 'svelte';
   import { t } from '../strings';
@@ -27,7 +29,6 @@
   let heading = $state<HTMLHeadingElement>();
   const screen = $derived(SCREENS[at] ?? 'shape');
   const shapes: Shape[] = ['linear', 'any', 'blank'];
-  const rules: FinishedRule[] = ['all', 'these', 'keep'];
   const flow = $derived(wizardFlow(loaded.flow, wz));
   const problems = $derived(tried ? blockers(wz, screen) : []);
   const reviewLoaded = $derived({ ...loaded, courses: wz.courses });
@@ -68,10 +69,6 @@
     } finally {
       busy = false;
     }
-  };
-  const pick = (courseid: number, cmid: number, on: boolean): void => {
-    const now = (wz.picks[courseid] ?? []).filter((x) => x !== cmid);
-    wz.picks = { ...wz.picks, [courseid]: on ? [...now, cmid] : now };
   };
   const setDate = (courseid: number, which: 'starts' | 'ends', time: number | null): void => {
     const now = { ...(wz.dates[courseid] ?? {}) };
@@ -137,36 +134,13 @@
         <p class="lf-empty lf-empty--flush">{t('ui:wz:nocourses')}</p>
       {/if}
     {:else if screen === 'finished'}
-      <fieldset class="lf-field">
-        <legend>{t('ui:finishedwhen')}</legend>
-        <div class="lf-choices">
-          {#each rules as rule (rule)}
-            <label class="lf-choice" class:lf-choice--on={wz.rule === rule}>
-              <input type="radio" name="lf-wz-rule" value={rule} bind:group={wz.rule} />
-              <span><span class="lf-choice__name">{t(rule === 'all' ? 'ui:allactivities' : rule === 'these' ? 'ui:theseactivities' : 'ui:keeprule')}</span>
-                <span class="lf-help lf-block">{t(`ui:wz:${rule}help`)}</span></span>
-            </label>
-          {/each}
-        </div>
-      </fieldset>
+      <p class="lf-help">{t('ui:wz:finishedhelp')}</p>
       <ul class="lf-wzcourses">
         {#each wz.courses as c (c.id)}
           <li class="lf-wzcourse">
             <span class="lf-order__name">{c.name}</span>
-            <span class="lf-help">{health(c)}</span>
-            {#if wz.rule === 'these' && c.activities.length && !c.health.locked}
-              <details class="lf-details">
-                <summary>{t('ui:wz:picked', { n: (wz.picks[c.id] ?? []).length, all: c.activities.length })}</summary>
-                <ul class="lf-checks">
-                  {#each c.activities as a (a.id)}
-                    <li><label class="lf-check">
-                      <input type="checkbox" checked={(wz.picks[c.id] ?? []).includes(a.id)} onchange={(e) => pick(c.id, a.id, e.currentTarget.checked)} />
-                      <ActivityIcon icon={a.icon} size={18} /><span>{a.name}{#if !a.tracked}&nbsp;<span class="lf-help">· {t('ui:nottracked')}</span>{/if}</span>
-                    </label></li>
-                  {/each}
-                </ul>
-              </details>
-            {/if}
+            <FinishedField course={c} rule={wz.rules[c.id] ?? defaultRule(c)} readonly={false} idbase={`lf-wz-${c.id}`}
+              onchange={(rule) => (wz.rules = { ...wz.rules, [c.id]: rule })} />
           </li>
         {/each}
       </ul>
@@ -179,6 +153,8 @@
         </select>
         <p class="lf-help" id="lf-wz-who-help">{t('ui:whohelp')}</p>
       </div>
+      <LockField policy={wz.policy} names={wz.courses.map((c) => c.name)} cohortid={wz.cohortid} readonly={false} idbase="lf-wz"
+        onchange={(p) => (wz.policy = p)} />
       <h3 class="lf-kicker">{t('ui:wz:when')}</h3>
       <ul class="lf-wzcourses">
         {#each wz.courses as c (c.id)}

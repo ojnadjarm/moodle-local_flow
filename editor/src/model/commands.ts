@@ -23,7 +23,7 @@ export type Command =
   | { type: 'remove'; key: string }
   | { type: 'label'; key: string; label: string }
   | { type: 'stepsettings'; key: string; settings: Record<string, unknown> }
-  | { type: 'track'; keys: string[] }
+  | { type: 'policy'; policy: string }
   | { type: 'suggest'; edge: Edge; on: boolean }
   | { type: 'replace'; flow: Flow };
 
@@ -126,8 +126,8 @@ export const applyCommand = (flow: Flow, cmd: Command): Flow => {
     }
     case 'label':
       return withStep(flow, cmd.key, (s) => ({ ...s, label: cmd.label }));
-    case 'track':
-      return { ...flow, steps: flow.steps.map((s) => (cmd.keys.includes(stepKey(s)) ? { ...s, settings: { ...s.settings, track: true } } : s)) };
+    case 'policy':
+      return { ...flow, accesspolicy: cmd.policy };
     case 'stepsettings':
       return withStep(flow, cmd.key, (s) => ({ ...s, settings: { ...s.settings, ...cmd.settings } }));
     case 'suggest': {

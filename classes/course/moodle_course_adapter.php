@@ -92,6 +92,7 @@ final class moodle_course_adapter implements course_port {
                     'sectionid' => (int) $section->id, 'number' => (int) $section->section, 'modname' => $cm->modname,
                     'icon' => module_icon::of($cm), 'visible' => (bool) $cm->visible,
                     'tracked' => $cm->completion != self::TRACKING_NONE,
+                    'url' => (new \moodle_url('/course/modedit.php', ['update' => $cm->id]))->out(false),
                     'graded' => isset($graded[$cm->id]), 'json' => $cm->availability, 'hash' => self::hash($cm->availability),
                 ];
             }

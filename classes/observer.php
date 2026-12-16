@@ -24,6 +24,9 @@
 
 namespace local_flow;
 
+use local_flow\path\gates;
+use local_flow\path\lock_enrolment;
+use local_flow\path\open_gate;
 use local_flow\service\applier;
 use local_flow\service\drift;
 use local_flow\store\flow_repository;
@@ -88,6 +91,36 @@ final class observer {
         foreach ($repository->paths() as $path) {
             if ($path->cohortid === (int) $event->objectid) {
                 $repository->flag($path->id);
+            }
+        }
+    }
+
+    /**
+     * A learner finished an activity or a course: the next course of a locked path opens at once.
+     *
+     * @param \core\event\base $event course_completed or course_module_completion_updated
+     */
+    public static function completion_changed(\core\event\base $event): void {
+        $userid = (int) ($event->relateduserid ?: $event->userid);
+        if (!$userid || !$event->courseid) {
+            return;
+        }
+        foreach ((new flow_repository())->paths_with_course((int) $event->courseid) as $path) {
+            if ($path->accesspolicy !== open_gate::POLICY && in_array($path->accesspolicy, gates::POLICIES, true)) {
+                (new lock_enrolment())->sync_user($path, $userid, true);
+            }
+        }
+    }
+
+    /**
+     * Someone joined or left a cohort: their place on locked paths taken by that cohort follows.
+     *
+     * @param \core\event\base $event cohort_member_added or cohort_member_removed
+     */
+    public static function cohort_member_changed(\core\event\base $event): void {
+        foreach ((new flow_repository())->paths() as $path) {
+            if ($path->cohortid === (int) $event->objectid && $path->accesspolicy !== open_gate::POLICY) {
+                (new lock_enrolment())->sync_user($path, (int) $event->relateduserid, false);
             }
         }
     }

@@ -31,7 +31,7 @@
       {#each group.writes as w (w.kind + w.targetid)}
         <li class="lf-change" class:lf-change--skip={w.conflict || w.refused}>
           <p class="lf-change__label">
-            {#if w.kind === 'availability_cm' || w.kind === 'cm_completion'}<ActivityIcon icon={iconOf(loaded, `cm:${w.targetid}`)} size={18} />{/if}{w.label}
+            {#if w.kind === 'availability_cm'}<ActivityIcon icon={iconOf(loaded, `cm:${w.targetid}`)} size={18} />{/if}{w.label}
           </p>
           <dl class="lf-change__diff">
             <dt>{t('ui:now')}</dt><dd>{w.now}</dd>

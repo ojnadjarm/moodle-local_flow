@@ -58,7 +58,7 @@ class editor_page implements renderable, templatable {
         $strings = [];
         $all = get_string_manager()->load_component_strings('local_flow', current_language());
         foreach ($all as $key => $text) {
-            if (str_starts_with($key, 'ui:') || str_starts_with($key, 'words:') || str_starts_with($key, 'reason:')) {
+            if (preg_match('/^(ui|words|reason|state):/', $key)) {
                 $strings[$key] = $text;
             }
         }

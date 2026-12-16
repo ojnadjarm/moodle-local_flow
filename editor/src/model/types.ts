@@ -80,6 +80,8 @@ export interface Target {
   tracked: boolean;
   graded: boolean;
   hash: string;
+  /** Activity settings in Moodle, for activities. */
+  url?: string;
 }
 
 export interface Activity {
@@ -87,7 +89,12 @@ export interface Activity {
   name: string;
   modname: string;
   icon: ModIcon;
+  /** Has completion conditions in Moodle. */
   tracked: boolean;
+  /** The conditions in Moodle's words, e.g. "View", "Receive a grade". */
+  conditions: string[];
+  /** Its settings in Moodle. */
+  url: string;
 }
 
 export interface Health {
@@ -95,8 +102,10 @@ export interface Health {
   enabled: boolean;
   activities: number;
   markable: number;
-  locked: boolean;
-  custom: boolean;
+  /** The course has completion criteria in Moodle. */
+  criteria: boolean;
+  /** Course completion settings in Moodle. */
+  url: string;
 }
 
 export interface CourseInfo {

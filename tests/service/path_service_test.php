@@ -36,7 +36,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(\local_flow\observer::class)]
 final class path_service_test extends \advanced_testcase {
     /**
-     * Review lists five courses; Apply writes them; Undo restores tracking, the rule and dates; a deleted course flags.
+     * Review lists five courses; Apply writes them; Undo restores dates and enrolments; completion is never touched.
      */
     public function test_preview_apply_undo_delete_course(): void {
         global $DB;
@@ -67,13 +67,15 @@ final class path_service_test extends \advanced_testcase {
             array_values(array_unique(array_map(fn($w) => $w->courseid, $writes)))
         );
         $kinds = array_map(fn($w) => $w->kind, array_filter($writes, fn($w) => $w->courseid == $courses[1]->id));
-        $this->assertSame(['course_field', 'cm_completion', 'criteria', 'enrol_instance'], array_values($kinds));
+        $this->assertSame(['course_field', 'enrol_instance'], array_values($kinds));
         $field = array_values(array_filter($writes, fn($w) => $w->courseid == $courses[1]->id))[0];
         $this->assertStringContainsString('starts', $field->afterwords);
 
         $result = $service->apply($wanted, 2);
-        $this->assertSame(20, count($result['applied']));
-        $this->assertEquals(1, $DB->get_field('course', 'enablecompletion', ['id' => $courses[0]->id]));
+        $this->assertSame(6, count($result['applied']));
+        $this->assertEquals(0, $DB->get_field('course', 'enablecompletion', ['id' => $courses[0]->id]));
+        [$incourses, $params] = $DB->get_in_or_equal(array_column($courses, 'id'));
+        $this->assertEquals(0, $DB->count_records_select('course_modules', "course $incourses AND completion <> 0", $params));
         $this->assertEquals(2000000, $DB->get_field('course', 'startdate', ['id' => $courses[1]->id]));
         $this->assertTrue(is_enrolled(\context_course::instance($courses[4]->id), $member));
         $this->assertSame([], $service->preview($service->wanted($path->id, $path->to_array())));

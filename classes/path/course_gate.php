@@ -39,7 +39,15 @@ interface course_gate {
     public function policy(): string;
 
     /**
-     * Wanted writes that make Moodle enforce the path's order.
+     * Whether the policy holds a course step back until the courses before it are finished.
+     *
+     * @param step $step Course step
+     * @return bool
+     */
+    public function locks(step $step): bool;
+
+    /**
+     * Wanted writes that make Moodle enforce the path's order, or remove the path's lock.
      *
      * @param flow $path Path
      * @return array[] Wants for the planner
@@ -47,11 +55,12 @@ interface course_gate {
     public function plan(flow $path): array;
 
     /**
-     * Whether Moodle holds the user back from a course step, and why.
+     * Whether Moodle holds the user back from a course step.
      *
+     * @param flow $path Path
      * @param step $step Course step
      * @param int $userid User id
-     * @return array{enforced: bool, reason: string}
+     * @return bool
      */
-    public function state(step $step, int $userid): array;
+    public function enforced(flow $path, step $step, int $userid): bool;
 }

@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Turns a course's "Finished when" rule into wanted writes.
+ * What finishes a course on a path, read from Moodle's own completion.
  *
  * @package    local_flow
  * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
@@ -24,98 +24,82 @@
 
 namespace local_flow\path;
 
-use local_flow\write\cm_completion;
-use local_flow\write\course_field;
-use local_flow\write\criteria;
-
 /**
- * "All its activities are done", "These activities" or "Keep the course's own rule", as wanted states.
+ * "Course completion" or "These activities": the pick lives in the path, the state in Moodle; nothing is written.
  */
 final class finished_when {
-    /** @var string Every activity learners can mark done; when none can, all of them with the fix. */
-    public const ALL = 'all';
-    /** @var string Picked activities. */
-    public const THESE = 'these';
-    /** @var string Leave the course's rule alone. */
-    public const KEEP = 'keep';
+    /** @var string The course's own completion criteria. */
+    public const COURSE = 'course';
+    /** @var string Picked activities that have completion conditions. */
+    public const ACTIVITIES = 'activities';
 
     /**
-     * Builds the rule planner.
+     * Builds the reader.
      *
      * @param completion_port $port Completion port
      */
     public function __construct(
         /** @var completion_port Completion port. */
-        private readonly completion_port $port,
+        private readonly completion_port $port = new moodle_completion_adapter(),
     ) {
     }
 
     /**
-     * Activities a rule counts.
+     * A step's rule: the stored one with trackable picks, or the default (tracked activities without criteria, else the course).
      *
      * @param int $courseid Course id
-     * @param array $rule {type, cmids}
-     * @return int[]
+     * @param array $settings Step settings
+     * @return array{type: string, cmids: int[]}
      */
-    public function counted(int $courseid, array $rule): array {
-        $activities = $this->port->activities($courseid);
-        if (($rule['type'] ?? self::ALL) === self::THESE) {
-            $picked = array_map('intval', $rule['cmids'] ?? []);
-            return array_values(array_intersect(array_column($activities, 'id'), $picked));
+    public function rule(int $courseid, array $settings): array {
+        $stored = (array) ($settings['finished'] ?? []);
+        $type = $stored['type'] ?? null;
+        if ($type === self::COURSE) {
+            return ['type' => self::COURSE, 'cmids' => []];
         }
-        $tracked = array_column(array_filter($activities, fn($a) => $a['tracked']), 'id');
-        return $tracked ?: array_column($activities, 'id');
+        $tracked = $this->port->tracked($courseid);
+        if ($type === self::ACTIVITIES) {
+            $picked = array_map('intval', (array) ($stored['cmids'] ?? []));
+            return ['type' => self::ACTIVITIES, 'cmids' => array_values(array_intersect($tracked, $picked))];
+        }
+        if (!$tracked || $this->port->health($courseid)['criteria']) {
+            return ['type' => self::COURSE, 'cmids' => []];
+        }
+        return ['type' => self::ACTIVITIES, 'cmids' => $tracked];
     }
 
     /**
-     * Wanted writes for one course.
+     * Whether Moodle has the step finished for a user.
      *
      * @param int $courseid Course id
-     * @param string $label Course name
-     * @param array $rule {type, cmids}
-     * @param bool $ownscriteria The flow wrote the criteria there now
-     * @return array[] Wants for the planner
+     * @param array $rule Rule from rule()
+     * @param int $userid User id
+     * @return bool
      */
-    public function wants(int $courseid, string $label, array $rule, bool $ownscriteria): array {
-        if (($rule['type'] ?? self::ALL) === self::KEEP) {
-            return [];
+    public function done(int $courseid, array $rule, int $userid): bool {
+        if (($rule['type'] ?? self::COURSE) === self::COURSE) {
+            return $this->port->course_done($courseid, $userid);
         }
-        $wants = [];
-        $fields = $this->port->fields($courseid);
-        if (!$fields['enablecompletion']) {
-            $fields['enablecompletion'] = 1;
-            $wants[] = ['kind' => course_field::KIND, 'targetid' => $courseid, 'label' => $label,
-                'after' => json_encode($this->sorted($fields)), 'courseid' => $courseid];
-        }
-        $counted = $this->counted($courseid, $rule);
-        foreach ($this->port->activities($courseid) as $activity) {
-            if (!$activity['tracked'] && in_array($activity['id'], $counted, true)) {
-                $wants[] = ['kind' => cm_completion::KIND, 'targetid' => $activity['id'], 'label' => $activity['name'],
-                    'after' => json_encode(['completion' => COMPLETION_TRACKING_MANUAL]), 'courseid' => $courseid];
+        $cmids = $rule['cmids'] ?? [];
+        foreach ($cmids as $cmid) {
+            if (!$this->port->cm_done($courseid, (int) $cmid, $userid)) {
+                return false;
             }
         }
-        $health = $this->port->health($courseid);
-        if ($this->port->criteria($courseid) !== null && !$ownscriteria) {
-            return $wants;
-        }
-        $refused = match (true) {
-            $health['locked'] => get_string('refused:locked', 'local_flow'),
-            !$counted => get_string('refused:noactivities', 'local_flow'),
-            default => '',
-        };
-        $wants[] = ['kind' => criteria::KIND, 'targetid' => $courseid, 'label' => $label, 'refused' => $refused,
-            'after' => criteria::encode(['activities' => $counted]), 'courseid' => $courseid];
-        return $wants;
+        return (bool) $cmids;
     }
 
     /**
-     * Fields in key order.
+     * Why nobody can finish the step, empty when they can.
      *
-     * @param array $fields Fields
-     * @return array
+     * @param int $courseid Course id
+     * @param array $rule Rule from rule()
+     * @return string
      */
-    private function sorted(array $fields): array {
-        ksort($fields);
-        return $fields;
+    public function problem(int $courseid, array $rule): string {
+        if ($rule['type'] === self::COURSE) {
+            return $this->port->health($courseid)['criteria'] ? '' : get_string('problem:nocriteria', 'local_flow');
+        }
+        return $rule['cmids'] ? '' : get_string('problem:nothingpicked', 'local_flow');
     }
 }

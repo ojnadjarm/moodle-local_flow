@@ -12,6 +12,7 @@ export const step = (kind: Step['kind'], instanceid: number, sortorder = 0, extr
 export const target = (kind: Target['kind'], id: number, name: string, sectionid: number, tracked = true): Target => ({
   key: `${kind}:${id}`, kind, id, name, sectionid, number: sectionid, modname: kind === 'cm' ? 'page' : '',
   icon: kind === 'cm' ? icon('page') : null, visible: true, tracked, graded: false, hash: '',
+  url: kind === 'cm' ? `https://moodle.test/course/modedit.php?update=${id}` : undefined,
 });
 
 /** A course with two sections: Welcome (two tracked pages) and Practice (an untracked page and a quiz). */
@@ -28,11 +29,14 @@ export const courseFlow = (): Loaded => {
   return { flow, targets, groups: [{ id: 1, name: 'Blue' }], groupings: [], coursestart: 1767225600, history: [], canundo: false, readonly: false };
 };
 
-export const course = (id: number, name: string, activities = 3): CourseInfo => ({
+/** A course whose activities all have "Mark as done", unless untracked names some of them by index. */
+export const course = (id: number, name: string, activities = 3, untracked: number[] = [], criteria = false): CourseInfo => ({
   id, name, startdate: 0, enddate: 0,
-  health: { siteenabled: true, enabled: true, activities, markable: activities, locked: false, custom: false },
+  health: { siteenabled: true, enabled: true, activities, markable: activities - untracked.length, criteria,
+    url: `https://moodle.test/course/completion.php?id=${id}` },
   activities: Array.from({ length: activities }, (_, i) => ({ id: id * 100 + i, name: `${name} ${i + 1}`, modname: 'page', icon: icon('page'),
-    tracked: true })),
+    tracked: !untracked.includes(i), conditions: untracked.includes(i) ? [] : ['Mark as done'],
+    url: `https://moodle.test/course/modedit.php?update=${id * 100 + i}` })),
 });
 
 /** A path of three courses, no gates yet. */
@@ -40,7 +44,7 @@ export const pathFlow = (): Loaded => {
   const courses = [course(1, 'Basics'), course(2, 'Tools'), course(3, 'Team')];
   const flow: Flow = {
     id: 9, scope: 'path', contextid: 1, courseid: 0, name: 'Onboarding', mode: 'guided', accesspolicy: 'open', cohortid: 0,
-    settings: { finished: { type: 'all' } }, needsupdate: false, suggested: [],
+    settings: {}, needsupdate: false, suggested: [],
     steps: courses.map((c, i) => step('course', c.id, i)),
   };
   return { flow, courses, cohorts: [{ id: 4, name: 'Starters' }], history: [], canundo: false, readonly: false };

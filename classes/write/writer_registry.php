@@ -43,26 +43,24 @@ final class writer_registry {
     }
 
     /**
-     * The writers of one course's restrictions and its "mark as done" fixes.
+     * The writers of one course's restrictions.
      *
      * @param \local_flow\course\course_port $port Course port
      * @return self
      */
     public static function course(\local_flow\course\course_port $port): self {
-        return new self([new availability_section($port), new availability_cm($port),
-            new cm_completion(new \local_flow\path\moodle_completion_adapter())]);
+        return new self([new availability_section($port), new availability_cm($port)]);
     }
 
     /**
-     * The writers of a path: course fields, "mark as done", what finishes a course, cohort enrolment.
+     * The writers of a path: course dates, cohort enrolment, the lock on later courses.
      *
      * @param \local_flow\path\completion_port $completion Completion port
      * @param \local_flow\path\enrolment_port $enrolment Enrolment port
      * @return self
      */
     public static function path(\local_flow\path\completion_port $completion, \local_flow\path\enrolment_port $enrolment): self {
-        return new self([new course_field($completion), new cm_completion($completion), new criteria($completion),
-            new enrol_instance($enrolment)]);
+        return new self([new course_field($completion), new enrol_instance($enrolment), new lock_instance()]);
     }
 
     /**
@@ -74,6 +72,16 @@ final class writer_registry {
     public function add(target_writer $writer): self {
         $this->writers[$writer->kind()] = $writer;
         return $this;
+    }
+
+    /**
+     * Whether a kind has a writer; kinds of older versions have none.
+     *
+     * @param string $kind Kind
+     * @return bool
+     */
+    public function has(string $kind): bool {
+        return isset($this->writers[$kind]);
     }
 
     /**

@@ -1,9 +1,13 @@
 <script lang="ts">
+  import LockField from './LockField.svelte';
   import type { Command } from '../model/commands';
   import type { Flow, Loaded } from '../model/types';
   import { t } from '../strings';
 
   let { loaded, flow, readonly, dispatch }: { loaded: Loaded; flow: Flow; readonly: boolean; dispatch: (c: Command) => void } = $props();
+
+  const names = $derived([...flow.steps].sort((a, b) => a.sortorder - b.sortorder)
+    .map((s) => loaded.courses?.find((c) => c.id === s.instanceid)?.name ?? s.label));
 </script>
 
 <div class="lf-inspector">
@@ -24,4 +28,6 @@
     </select>
     <p class="lf-help" id="lf-path-who-help">{t('ui:whohelp')}</p>
   </div>
+  <LockField policy={flow.accesspolicy} {names} cohortid={flow.cohortid} {readonly} idbase="lf-path"
+    onchange={(policy) => dispatch({ type: 'policy', policy })} />
 </div>

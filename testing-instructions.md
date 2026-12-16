@@ -26,16 +26,16 @@ The courses start in the states a real site has:
 |---|---|
 | Welcome week | 5 sections, a quiz, an assignment; one hand-made rule on "Deep dive", one activity nobody can mark done ("Team photos"), one rule pointing at a deleted activity ("Wrap-up notes") |
 | Onboarding 1 | Completion tracking off |
-| Onboarding 2 | Activities can be marked done, no rule for finishing |
-| Onboarding 3 | Nothing can be marked done |
-| Onboarding 4 | Its own hand-made rule for finishing (a date) |
-| Onboarding 5 | Locked: a learner already has progress, so its rule for finishing cannot change |
+| Onboarding 2 | Activities have completion conditions, no course completion criteria |
+| Onboarding 3 | No activity has completion conditions |
+| Onboarding 4 | Its own course completion criteria (a date) |
+| Onboarding 5 | Course completion criteria, and a learner already has progress |
 
 ## 2. A course's own flow (teacher, 5 minutes)
 
 1. Log in as `lf_teacher`, open **Welcome week**, then the **Path flow** tab.
-2. The step list shows what Moodle has now: the hand-made rule on "Deep dive" is kept as it is, "Team photos" offers
-   **Let learners mark it done**, "Wrap-up notes" says what is broken.
+2. The step list shows what Moodle has now: the hand-made rule on "Deep dive" is kept as it is, "Team photos" links to
+   **Set completion** in its own settings (Path flow never changes it), "Wrap-up notes" says what is broken.
 3. Pick **Sections one after another** under quick starts, or switch to **Guided** and set a section's "After" or "Opens" by hand.
    On the canvas, drag from one card to another to link them, or press `C` on a card and `Enter` on another.
 4. **Review changes** lists every change in Moodle words, Now and After Apply. **Apply** writes them.
@@ -48,19 +48,21 @@ The courses start in the states a real site has:
 2. **New path** opens the wizard:
    - name it and keep **One after another**;
    - search "Onboarding" and add the 5 courses; drag or use the arrows to order them;
-   - **These activities** is picked, with the activities learners can mark done already ticked; Onboarding 5 keeps its rule
-     because learners have progress in it;
-   - **Who**: "New starters"; dates are optional.
-3. **Review changes** shows, course by course, what turns on: completion tracking, which activities count, and the enrolment of
-   "New starters". **Apply**.
+   - **Finished when**, per course: **Course completion** where the course has criteria (Onboarding 4 and 5), else
+     **These activities**, listing only activities with completion conditions, each with its condition in words; the
+     others are greyed with a **Set completion** link. Path flow never changes completion settings;
+   - **Who**: "New starters"; **Next course**: Open, **Hidden until the previous course is finished** (default) or
+     **Not enrolled until the previous course is finished**, with a preview of what a learner sees; dates are optional.
+3. **Review changes** shows, course by course, the enrolment of "New starters" and the lock. **Apply**.
 4. The editor opens on the path: courses in order, each "After" the previous one.
 
 ## 4. What learners see (learner, 3 minutes)
 
 1. Log in as `lf_learner1`: **My paths** is in the top navigation (users in no path do not get it).
-2. The first course is **Up next** with a **Continue** button; the others are **Later**, with the course they come after.
-   The order is a suggestion: every course opens.
-3. Open Onboarding 1 and mark its activities done. Back in My paths, it is **Done** and Onboarding 2 is **Up next**.
+2. The first course is **Up next** with a **Continue** button; the others are **Locked**, with the course they come after.
+   They are not in the learner's My courses and their links do not open (with **Open**, they are **Later** and open).
+3. Finish the first course as Moodle defines it. At once, it is **Done**, the next one is **Up next**, opens and appears in
+   My courses, and the learner gets a "course opened" notification.
 
 ## 5. Keyboard only
 

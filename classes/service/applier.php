@@ -120,6 +120,10 @@ final class applier {
         $items = [];
         $skipped = [];
         foreach (array_reverse($this->revisions->items($last->id)) as $item) {
+            if (!$this->writers->has($item->kind)) {
+                $skipped[] = $item->kind . ' ' . $item->targetid;
+                continue;
+            }
             $writer = $this->writers->get($item->kind);
             $current = $writer->current((int) $item->targetid);
             if (!$writer->same($current, $item->dataafter)) {
@@ -170,7 +174,7 @@ final class applier {
         $items = [];
         $skipped = [];
         foreach ($this->ledger->all($flow->id) as $owned) {
-            if ($only && !$only($owned)) {
+            if (($only && !$only($owned)) || !$this->writers->has($owned->kind)) {
                 continue;
             }
             $writer = $this->writers->get($owned->kind);

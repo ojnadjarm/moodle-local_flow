@@ -8,7 +8,8 @@ a course's own flow (sections and activities) and a path of courses.
 1. **Core is the truth** for everything core can say: restrictions (availability JSON), completion, enrolments, course dates.
    Flow tables hold only the path itself and editor data.
 2. **Never destroy hand-made rules.** What the reader cannot express is a `custom` gate, written back byte-equal.
-3. **Honest locks.** Course order in a path is guidance only (`enforced=false`): "Up next", "Later", never "Locked".
+3. **Honest locks.** "Locked" shows only where Moodle enforces it (the path's lock enrolment exists in the course);
+   with the Open policy, order is guidance: "Up next", "Later". Completion is read from Moodle, never written.
 4. **Dependency rule.** Nothing in this plugin names the Mooblox plugin; `model\` and `template\` touch no Moodle state.
    `tests/rule_test.php` enforces both.
 
@@ -20,7 +21,7 @@ a course's own flow (sections and activities) and a path of courses.
 | `template\` | Pure starting shapes: `linear_path`, `any_order`, `sections_in_order`, `all_in_order`, `weekly` |
 | `availability\` | `condition_mapper` per core condition, `reader` (JSON → gates + custom), `writer` (gates → JSON via core builders), `compiler` (section done, in order, relative dates) |
 | `course\` | `course_port` (targets, current JSON + hash), `moodle_course_adapter` (modinfo) |
-| `path\` | `completion_port` + adapter, `enrolment_port` + cohort adapter, `course_gate` + `open_gate`, `path_state` |
+| `path\` | `completion_port` + adapter, `finished_when`, `enrolment_port` + cohort adapter, `course_gate` (`open_gate`, `lock_gate`, `gates`), `lock_enrolment`, `path_state` |
 | `write\` | `planned_write`, `target_writer` + one writer per kind, `writer_registry` |
 | `store\` | `flow_repository`, `revision_repository`, `owned_ledger` |
 | `service\` | `planner` (model vs Moodle → planned writes, conflicts, impact), `applier`, `undo`, `drift` |
@@ -33,7 +34,7 @@ a course's own flow (sections and activities) and a path of courses.
 - **Course flow.** `flow.php` → `local_flow/boot` → `get_flow` → reader + store → model → edits or a quick start →
   `preview_flow` → planner → `apply_flow` → applier → writers → core → modinfo.
 - **Path.** `paths.php` → wizard → template → model → `save_path` (flow tables only) → `preview_flow` → planner (per course:
-  completion, criteria, enrolment, dates) → `apply_flow` → applier → writers → core. Reading: `path_state` joins the path with
+  lock, dates, enrolment) → `apply_flow` → applier → writers → core. Reading: `path_state` joins the path with
   core course completion → "My paths" and `api::path_graph`.
 
 ## Patterns

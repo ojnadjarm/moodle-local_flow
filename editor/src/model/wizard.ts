@@ -1,8 +1,10 @@
 import { applyCommand } from './commands';
+import { defaultRule, unfinishable, type FinishedRule } from './finished';
 import type { CourseInfo, Flow, Loaded } from './types';
 
 export type Shape = 'linear' | 'any' | 'blank';
-export type FinishedRule = 'all' | 'these' | 'keep';
+export type Policy = 'open' | 'hidden' | 'enrol';
+export const POLICIES: Policy[] = ['open', 'hidden', 'enrol'];
 export const SCREENS = ['shape', 'courses', 'finished', 'who'] as const;
 export type Screen = (typeof SCREENS)[number];
 
@@ -10,28 +12,22 @@ export interface WizardState {
   name: string;
   shape: Shape;
   courses: CourseInfo[];
-  rule: FinishedRule;
-  picks: Record<number, number[]>;
+  rules: Record<number, FinishedRule>;
   cohortid: number;
+  policy: Policy;
   dates: Record<number, { starts?: number; ends?: number }>;
 }
 
-/** Activities picked by default: those learners can mark done, or all when none can (Review then adds the fix). */
-export const defaultPick = (course: CourseInfo): number[] => {
-  const markable = course.activities.filter((a) => a.tracked).map((a) => a.id);
-  return markable.length ? markable : course.activities.map((a) => a.id);
-};
-
-/** Defaults: one after another, "these activities", and the only group of people when there is just one. */
+/** Defaults: one after another, hidden until the previous course is finished, the only group of people when there is one. */
 export const startWizard = (loaded: Loaded): WizardState => ({
-  name: '', shape: 'linear', courses: [], rule: 'these', picks: {}, dates: {},
+  name: '', shape: 'linear', courses: [], rules: {}, dates: {}, policy: 'hidden',
   cohortid: loaded.cohorts?.length === 1 ? (loaded.cohorts[0]?.id ?? 0) : 0,
 });
 
-/** Adds a course at the end with its default activities. */
+/** Adds a course at the end with its default rule. */
 export const addCourse = (state: WizardState, course: CourseInfo): WizardState =>
   state.courses.some((c) => c.id === course.id) ? state
-    : { ...state, courses: [...state.courses, course], picks: { ...state.picks, [course.id]: defaultPick(course) } };
+    : { ...state, courses: [...state.courses, course], rules: { ...state.rules, [course.id]: defaultRule(course) } };
 
 /** Moves a course to a new place in the order. */
 export const moveCourse = (state: WizardState, id: number, to: number): WizardState => {
@@ -50,8 +46,8 @@ export const blockers = (state: WizardState, screen: Screen): [string, string][]
     case 'courses':
       return state.courses.length ? [] : [['ui:wz:needcourse', '']];
     case 'finished':
-      return state.rule !== 'these' ? []
-        : state.courses.filter((c) => !c.health.locked && !(state.picks[c.id] ?? []).length).map((c): [string, string] => ['ui:issue:nothingcounts', c.name]);
+      return state.courses.filter((c) => unfinishable(state.rules[c.id] ?? defaultRule(c), c))
+        .map((c): [string, string] => ['ui:issue:nothingcounts', c.name]);
     case 'who': {
       const out: [string, string][] = state.cohortid ? [] : [['ui:nocohort', '']];
       for (const c of state.courses) {
@@ -66,14 +62,14 @@ export const blockers = (state: WizardState, screen: Screen): [string, string][]
 /** The path the wizard describes, built with the editor's own commands. */
 export const wizardFlow = (base: Flow, state: WizardState): Flow => {
   const settings: Record<string, unknown> = { ...base.settings, shape: state.shape };
-  if (state.rule === 'these') delete settings['finished'];
-  else settings['finished'] = { type: state.rule };
-  let flow: Flow = { ...base, name: state.name.trim(), cohortid: state.cohortid, mode: 'guided', settings, steps: [] };
+  delete settings['finished'];
+  let flow: Flow = { ...base, name: state.name.trim(), cohortid: state.cohortid, mode: 'guided', settings, steps: [],
+    accesspolicy: state.policy };
   state.courses.forEach((course, i) => {
     const key = `course:${course.id}`;
-    const finished = state.rule === 'these' && !course.health.locked ? { finished: { type: 'these', cmids: state.picks[course.id] ?? [] } } : {};
+    const finished = { ...(state.rules[course.id] ?? defaultRule(course)) };
     flow = applyCommand(flow, { type: 'add', step: { kind: 'course', instanceid: course.id, gates: [], label: '', x: null, y: null,
-      settings: finished, hash: '', needsupdate: false, sortorder: i } });
+      settings: { finished }, hash: '', needsupdate: false, sortorder: i } });
     const previous = state.courses[i - 1];
     if (state.shape === 'linear' && previous) flow = applyCommand(flow, { type: 'connect', from: `course:${previous.id}`, to: key });
     const dates = state.dates[course.id] ?? {};

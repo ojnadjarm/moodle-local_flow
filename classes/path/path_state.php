@@ -43,11 +43,11 @@ final class path_state {
     /**
      * Builds the state reader.
      *
-     * @param course_gate $gate Access policy
+     * @param course_gate|null $gate Access policy, null for the path's own
      */
     public function __construct(
-        /** @var course_gate Access policy. */
-        private readonly course_gate $gate = new open_gate(),
+        /** @var course_gate|null Access policy, null for the path's own. */
+        private readonly ?course_gate $gate = null,
     ) {
     }
 
@@ -64,9 +64,9 @@ final class path_state {
     public function states(flow $path, array $done, array $names, int $userid, int $now): array {
         $states = [];
         $upnext = false;
+        $policy = $this->gate ?? gates::of($path->accesspolicy);
         foreach ($path->steps() as $step) {
             $courseid = $step->instanceid;
-            $gate = $this->gate->state($step, $userid);
             $reason = $this->waits_for($step->gates, $done, $names, $now);
             if (!empty($done[$courseid])) {
                 $state = self::DONE;
@@ -77,8 +77,7 @@ final class path_state {
                 $state = $upnext ? self::OPEN : self::UPNEXT;
                 $upnext = true;
             }
-            $states[$courseid] = ['state' => $state, 'reason' => $gate['reason'] ?: $reason,
-                'enforced' => $gate['enforced']];
+            $states[$courseid] = ['state' => $state, 'reason' => $reason, 'enforced' => $policy->enforced($path, $step, $userid)];
         }
         return $states;
     }

@@ -11,9 +11,10 @@ const empty = () => {
 };
 
 describe('path wizard', () => {
-  it('starts one after another, with these activities and the only group of people', () => {
+  it('starts one after another, locked until the previous course is finished, with the only group of people', () => {
     const state = startWizard(empty());
-    expect(state).toMatchObject({ shape: 'linear', rule: 'these', cohortid: 4, courses: [] });
+    expect(state).toMatchObject({ shape: 'linear', policy: 'hidden', cohortid: 4, courses: [] });
+    expect(wizardFlow(empty().flow, state).accesspolicy).toBe('hidden');
   });
 
   it('blocks each screen until it has what it needs', () => {
@@ -23,7 +24,7 @@ describe('path wizard', () => {
     state = addCourse({ ...state, name: 'Onboarding' }, course(1, 'Basics'));
     expect(blockers(state, 'shape')).toEqual([]);
     expect(blockers(state, 'courses')).toEqual([]);
-    state = { ...state, picks: { 1: [] } };
+    state = { ...state, rules: { 1: { type: 'activities', cmids: [] } } };
     expect(blockers(state, 'finished')).toEqual([['ui:issue:nothingcounts', 'Basics']]);
     expect(blockers({ ...state, cohortid: 0 }, 'who')).toEqual([['ui:nocohort', '']]);
   });
@@ -41,28 +42,26 @@ describe('path wizard', () => {
     expect(gatesOf(stepOf(flow, 'course:3')!, 'after')).toEqual([]);
     expect(gatesOf(stepOf(flow, 'course:1')!, 'after')[0]?.sources).toEqual([{ kind: 'course', id: 3 }]);
     expect(gatesOf(stepOf(flow, 'course:2')!, 'starts')[0]?.time).toBe(100);
-    expect(stepOf(flow, 'course:1')?.settings['finished']).toEqual({ type: 'these', cmids: [100, 101, 102] });
+    expect(stepOf(flow, 'course:1')?.settings['finished']).toEqual({ type: 'activities', cmids: [100, 101, 102] });
     expect(validate(flow, { courses: state.courses })).toEqual([]);
   });
 
-  it('leaves any-order paths without links and keeps a path-wide rule', () => {
+  it('leaves any-order paths without links and gives each course its own rule', () => {
     const loaded = empty();
-    let state: WizardState = { ...startWizard(loaded), name: 'Any', shape: 'any', rule: 'all' };
-    state = addCourse(addCourse(state, course(1, 'Basics')), course(2, 'Tools'));
+    let state: WizardState = { ...startWizard(loaded), name: 'Any', shape: 'any', policy: 'open' };
+    state = addCourse(addCourse(state, course(1, 'Basics', 3, [], true)), course(2, 'Tools', 2, [0]));
     const flow = wizardFlow(loaded.flow, state);
     expect(flow.steps.every((s) => s.gates.length === 0)).toBe(true);
-    expect(flow.settings['finished']).toEqual({ type: 'all' });
+    expect(flow.accesspolicy).toBe('open');
     expect(flow.settings['shape']).toBe('any');
+    expect(stepOf(flow, 'course:1')?.settings['finished']).toEqual({ type: 'course', cmids: [] });
+    expect(stepOf(flow, 'course:2')?.settings['finished']).toEqual({ type: 'activities', cmids: [201] });
   });
 
-  it('leaves a course whose rule is locked by progress as it is', () => {
-    const loaded = empty();
-    const locked = course(2, 'Tools');
-    locked.health = { ...locked.health, locked: true };
-    let state = { ...startWizard(loaded), name: 'Onboarding' };
-    state = addCourse(addCourse(state, course(1, 'Basics')), locked);
-    state = { ...state, picks: { ...state.picks, 2: [] } };
-    expect(blockers(state, 'finished')).toEqual([]);
-    expect(stepOf(wizardFlow(loaded.flow, state), 'course:2')?.settings['finished']).toBeUndefined();
+  it('blocks course completion on a course without criteria', () => {
+    let state = { ...startWizard(empty()), name: 'Onboarding' };
+    state = addCourse(state, course(1, 'Basics'));
+    state = { ...state, rules: { 1: { type: 'course', cmids: [] } } };
+    expect(blockers(state, 'finished')).toEqual([['ui:issue:nothingcounts', 'Basics']]);
   });
 });

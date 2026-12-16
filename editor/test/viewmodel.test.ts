@@ -1,16 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FlowStore } from '../src/model/store';
 import { setStrings } from '../src/strings';
-import { conflictKeys, finishedRule, fromDateInput, health, iconOf, rows, sourceChoices, toDateInput } from '../src/ui/viewmodel';
+import { conflictKeys, fromDateInput, health, iconOf, rows, sourceChoices, toDateInput } from '../src/ui/viewmodel';
 import { validate } from '../src/model/validate';
 import { course, courseFlow, icon, pathFlow } from './fixtures';
 
 beforeAll(() => setStrings({
   'ui:open': 'Open', 'ui:anytime': 'Any time', 'ui:after': 'After {$a}', 'ui:anyof': 'any of {$a}', 'ui:openson': 'Opens {$a}',
-  'ui:startson': 'Starts {$a}', 'ui:inorder': 'Activities in order', 'ui:nottracked': 'Cannot be marked done',
-  'ui:issue:nottracked': '“{$a}” cannot be marked done', 'ui:health:fix': '{$a} activities, none can be marked done: we will fix that',
-  'ui:health:ok': '{$a->markable} of {$a->all} activities can be marked done', 'ui:onlyfor': 'Only for {$a}',
-  'ui:conflict': 'Changed in Moodle since you opened the editor', 'ui:willtrack': 'Learners can mark it done after Apply',
+  'ui:startson': 'Starts {$a}', 'ui:inorder': 'Activities in order', 'ui:nottracked': 'No completion conditions',
+  'ui:issue:nottracked': '“{$a}” has no completion conditions', 'ui:health:none': '{$a} activities, none has completion conditions yet',
+  'ui:health:ok': '{$a->markable} of {$a->all} activities have completion conditions', 'ui:onlyfor': 'Only for {$a}',
+  'ui:conflict': 'Changed in Moodle since you opened the editor', 'ui:health:criteria': 'Course completion is set',
+  'ui:health:off': 'Completion tracking is off in this course',
 }));
 
 describe('step list', () => {
@@ -36,7 +37,7 @@ describe('step list', () => {
     expect(list.map((r) => [r.key, r.depth])).toEqual([['section:1', 0], ['cm:11', 1], ['cm:12', 1], ['section:2', 0], ['cm:21', 1], ['cm:22', 1]]);
     expect(list[3]).toMatchObject({ status: 'locked', words: 'After “Welcome”' });
     expect(list[0]).toMatchObject({ status: 'locked', words: 'Activities in order' });
-    expect(list[4]?.note).toBe('Cannot be marked done');
+    expect(list[4]?.note).toBe('No completion conditions');
     expect(list[1]).toMatchObject({ status: 'open', words: 'Open' });
   });
 
@@ -44,16 +45,14 @@ describe('step list', () => {
     const loaded = courseFlow();
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'cm:21', to: 'cm:22' });
-    expect(rows(loaded, store.flow, validate(store.flow, loaded))[5]).toMatchObject({ status: 'issue', words: '“Notes” cannot be marked done' });
+    expect(rows(loaded, store.flow, validate(store.flow, loaded))[5]).toMatchObject({ status: 'issue', words: '“Notes” has no completion conditions' });
   });
 
-  it('shows a conflict and a pending fix', () => {
+  it('shows a conflict, and an activity without completion conditions', () => {
     const loaded = courseFlow();
-    const store = new FlowStore(loaded.flow);
-    store.dispatch({ type: 'track', keys: ['cm:21'] });
-    const list = rows(loaded, store.flow, [], new Set(['cm:22']));
+    const list = rows(loaded, loaded.flow, [], new Set(['cm:22']));
     expect(list[5]).toMatchObject({ status: 'conflict', words: 'Changed in Moodle since you opened the editor' });
-    expect(list[4]?.note).toBe('Learners can mark it done after Apply');
+    expect(list[4]?.note).toBe('No completion conditions');
   });
 
   it('maps conflicting writes to step keys', () => {
@@ -68,13 +67,15 @@ describe('step list', () => {
 
   it('lists path courses with their health', () => {
     const loaded = pathFlow();
-    loaded.courses = [course(1, 'Basics'), { ...course(2, 'Tools'), health: { ...course(2, 'Tools').health, markable: 0 } }, course(3, 'Team')];
+    loaded.courses = [course(1, 'Basics'), course(2, 'Tools', 3, [0, 1, 2]), course(3, 'Team', 3, [], true)];
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'course:1', to: 'course:2' });
     const list = rows(loaded, store.flow, []);
     expect(list.map((r) => r.words)).toEqual(['Any time', 'After “Basics”', 'Any time']);
-    expect(list[1]?.note).toBe('3 activities, none can be marked done: we will fix that');
-    expect(health(loaded.courses[0])).toBe('3 of 3 activities can be marked done');
+    expect(list[1]?.note).toBe('3 activities, none has completion conditions yet');
+    expect(health(loaded.courses[0])).toBe('3 of 3 activities have completion conditions');
+    expect(health(loaded.courses[2])).toBe('Course completion is set · 3 of 3 activities have completion conditions');
+    expect(health({ ...course(4, 'Off'), health: { ...course(4, 'Off').health, enabled: false } })).toBe('Completion tracking is off in this course');
   });
 });
 
@@ -94,13 +95,5 @@ describe('inspector', () => {
   it('ignores a year still being typed', () => {
     expect(fromDateInput('0002-01-02')).toBeUndefined();
     expect(fromDateInput('0202-01-02')).toBeUndefined();
-  });
-
-  it('takes the course rule over the path rule', () => {
-    const loaded = pathFlow();
-    const store = new FlowStore(loaded.flow);
-    store.dispatch({ type: 'stepsettings', key: 'course:2', settings: { finished: { type: 'these', cmids: [201] } } });
-    expect(finishedRule(store.flow, store.flow.steps[1]!)).toEqual({ type: 'these', cmids: [201] });
-    expect(finishedRule(store.flow, store.flow.steps[0]!)).toEqual({ type: 'all', cmids: [] });
   });
 });

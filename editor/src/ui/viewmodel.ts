@@ -2,10 +2,8 @@ import type { CourseInfo, Flow, Gate, Loaded, ModIcon, PlannedWrite, Step, Targe
 import { stepKey } from '../model/types';
 import { gatesOf, sourceKey } from '../model/graph';
 import type { Issue } from '../model/validate';
-import { defaultPick } from '../model/wizard';
 import { t } from '../strings';
 
-export { defaultPick };
 
 export type Status = 'open' | 'opens' | 'locked' | 'custom' | 'broken' | 'needsupdate' | 'conflict' | 'issue' | 'hidden';
 
@@ -87,15 +85,14 @@ export const groupName = (loaded: Loaded, gate: Gate): string => {
   return `“${list?.find((g) => g.id === gate.targetid)?.name ?? '?'}”`;
 };
 
-/** A course's health in one line, e.g. "12 activities, none can be marked done: we will fix that". */
+/** A course's completion in Moodle in one line, e.g. "Course completion is set · 3 of 5 activities have completion conditions". */
 export const health = (course: CourseInfo | undefined): string => {
   if (!course) return '';
   const h = course.health;
-  if (h.locked) return t('ui:health:locked');
-  if (h.custom) return t('ui:health:custom');
-  if (!h.activities) return t('ui:health:empty');
-  if (!h.markable) return t('ui:health:fix', h.activities);
-  return t('ui:health:ok', { all: h.activities, markable: h.markable });
+  if (!h.enabled) return t('ui:health:off');
+  const activities = !h.activities ? t('ui:health:empty')
+    : h.markable ? t('ui:health:ok', { all: h.activities, markable: h.markable }) : t('ui:health:none', h.activities);
+  return h.criteria ? `${t('ui:health:criteria')} · ${activities}` : activities;
 };
 
 /** Rows of the step list: sections with their activities indented, or courses in path order. */
@@ -115,7 +112,7 @@ export const rows = (loaded: Loaded, flow: Flow, issues: Issue[], conflicts: Set
     const d = describe(loaded, step, issues, conflicts);
     return [{ key: target.key, depth: target.kind === 'cm' ? 1 : 0, name: target.name, kind: target.kind, modname: target.modname, icon: target.icon,
       status: hidden && d.status === 'open' ? 'hidden' : d.status, words: hidden && d.status === 'open' ? t('ui:hidden') : d.words,
-      note: target.kind !== 'cm' || target.tracked ? '' : t(step.settings['track'] === true ? 'ui:willtrack' : 'ui:nottracked') }];
+      note: target.kind !== 'cm' || target.tracked ? '' : t('ui:nottracked') }];
   });
 };
 
@@ -139,14 +136,6 @@ export const fromDateInput = (value: string): number | null | undefined => {
   return Math.floor(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() / 1000);
 };
 
-
-/** The "Finished when" rule of a course step: its own, the path's, or "These activities" with the default pick. */
-export const finishedRule = (flow: Flow, step: Step, course?: CourseInfo): { type: 'all' | 'these' | 'keep'; cmids: number[] } => {
-  const fallback = course ? { type: 'these', cmids: defaultPick(course) } : { type: 'all' };
-  const rule = (step.settings['finished'] ?? flow.settings['finished'] ?? fallback) as { type?: string; cmids?: number[] };
-  const type = rule.type === 'these' || rule.type === 'keep' ? rule.type : 'all';
-  return { type, cmids: rule.cmids ?? [] };
-};
 
 /** Step keys whose Moodle side changed since the editor loaded, from a preview. */
 export const conflictKeys = (writes: PlannedWrite[], scope: Flow['scope']): Set<string> => new Set(writes.filter((w) => w.conflict).map((w) => {

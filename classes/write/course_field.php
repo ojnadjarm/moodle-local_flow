@@ -25,7 +25,7 @@
 namespace local_flow\write;
 
 /**
- * Course switch for tracking what learners finish, and the course dates.
+ * The course dates a path sets.
  */
 final class course_field extends field_target {
     /** @var string Kind. */
@@ -49,7 +49,7 @@ final class course_field extends field_target {
     #[\Override]
     public function describe(int $targetid, ?string $data): string {
         $fields = self::fields($data);
-        $words = [get_string(empty($fields['enablecompletion']) ? 'words:notracking' : 'words:tracking', 'local_flow')];
+        $words = [];
         $format = get_string('strftimedatefullshort', 'langconfig');
         if (!empty($fields['startdate'])) {
             $words[] = get_string('words:starts', 'local_flow', userdate($fields['startdate'], $format));
@@ -57,6 +57,6 @@ final class course_field extends field_target {
         if (!empty($fields['enddate'])) {
             $words[] = get_string('words:ends', 'local_flow', userdate($fields['enddate'], $format));
         }
-        return implode('; ', $words);
+        return implode('; ', $words) ?: get_string('words:nodates', 'local_flow');
     }
 }

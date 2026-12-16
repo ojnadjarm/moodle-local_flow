@@ -29,31 +29,39 @@ namespace local_flow\path;
  */
 interface completion_port {
     /**
-     * One health line's facts: site and course switches, activity counts, lock, hand-made rule.
+     * One health line's facts: site and course switches, activity counts, whether the course has completion criteria.
      *
      * @param int $courseid Course id
-     * @return array{siteenabled: bool, enabled: bool, activities: int, markable: int, locked: bool, custom: bool}
+     * @return array{siteenabled: bool, enabled: bool, activities: int, markable: int, criteria: bool, url: string}
      */
     public function health(int $courseid): array;
 
     /**
-     * Activities that can count, in course order.
+     * Activities in course order, each with its completion conditions in Moodle's words.
      *
      * @param int $courseid Course id
-     * @return array[] Each: id, name, modname, icon, tracked
+     * @return array[] Each: id, name, modname, icon, tracked, conditions, url
      */
     public function activities(int $courseid): array;
 
     /**
-     * Course fields a path sets.
+     * Activities with completion conditions, in course order; cheaper than activities().
      *
      * @param int $courseid Course id
-     * @return array{enablecompletion: int, startdate: int, enddate: int}
+     * @return int[] Course module ids
+     */
+    public function tracked(int $courseid): array;
+
+    /**
+     * Course dates a path sets.
+     *
+     * @param int $courseid Course id
+     * @return array{startdate: int, enddate: int}
      */
     public function fields(int $courseid): array;
 
     /**
-     * Sets course fields.
+     * Sets course dates.
      *
      * @param int $courseid Course id
      * @param array $fields Field => value
@@ -61,34 +69,21 @@ interface completion_port {
     public function write_fields(int $courseid, array $fields): void;
 
     /**
-     * An activity's completion tracking (0 none, 1 manual, 2 automatic).
-     *
-     * @param int $cmid Course module id
-     * @return int
-     */
-    public function cm_completion(int $cmid): int;
-
-    /**
-     * Sets an activity's completion tracking.
-     *
-     * @param int $cmid Course module id
-     * @param int $completion Tracking
-     */
-    public function write_cm_completion(int $cmid, int $completion): void;
-
-    /**
-     * The course's completion criteria; null when there are none.
+     * Whether Moodle has the course complete for a user.
      *
      * @param int $courseid Course id
-     * @return array|null {activities: int[], aggregation: int, activityaggregation: int, other: string[]}
+     * @param int $userid User id
+     * @return bool
      */
-    public function criteria(int $courseid): ?array;
+    public function course_done(int $courseid, int $userid): bool;
 
     /**
-     * Replaces the course's criteria with activity criteria, or removes them; refused when locked.
+     * Whether Moodle has an activity complete for a user, as course completion counts it.
      *
      * @param int $courseid Course id
-     * @param array|null $criteria Criteria with no other types, or null
+     * @param int $cmid Course module id
+     * @param int $userid User id
+     * @return bool
      */
-    public function write_criteria(int $courseid, ?array $criteria): void;
+    public function cm_done(int $courseid, int $cmid, int $userid): bool;
 }

@@ -28,7 +28,7 @@ use local_flow\model\flow;
 use local_flow\model\step;
 
 /**
- * Order is guidance only: nothing is written and nothing is enforced.
+ * Order is guidance only: nothing is enforced, and a lock the path set before is taken away.
  */
 final class open_gate implements course_gate {
     /** @var string Policy name. */
@@ -40,12 +40,17 @@ final class open_gate implements course_gate {
     }
 
     #[\Override]
-    public function plan(flow $path): array {
-        return [];
+    public function locks(step $step): bool {
+        return false;
     }
 
     #[\Override]
-    public function state(step $step, int $userid): array {
-        return ['enforced' => false, 'reason' => ''];
+    public function plan(flow $path): array {
+        return lock_gate::wants($path, fn(step $step) => null);
+    }
+
+    #[\Override]
+    public function enforced(flow $path, step $step, int $userid): bool {
+        return false;
     }
 }

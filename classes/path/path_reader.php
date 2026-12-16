@@ -115,7 +115,13 @@ final class path_reader {
             }
             $courses[$course->id] = $course;
         }
-        $done = array_map(fn($c) => (new \completion_info($c))->is_course_complete($userid), $courses);
+        $finished = new finished_when();
+        $rules = [];
+        $done = [];
+        foreach ($courses as $id => $course) {
+            $rules[$id] = $finished->rule($id, $path->step('course:' . $id)->settings);
+            $done[$id] = $finished->done($id, $rules[$id], $userid);
+        }
         $names = array_map(fn($c) => format_string($c->fullname, true, ['context' => \context_course::instance($c->id)]), $courses);
         $states = $this->state->states($path, $done, $names, $userid, time());
         $steps = [];
@@ -136,9 +142,7 @@ final class path_reader {
                 'url' => (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
                 'order' => $order++, 'x' => $step->x, 'y' => $step->y, 'state' => $state['state'],
                 'reason' => $state['reason'], 'enforced' => $state['enforced'], 'starts' => $starts, 'ends' => $ends,
-                'progress' => $done[$course->id] ? 100 : (int) round(
-                    (float) \core_completion\progress::get_course_progress_percentage($course, $userid)
-                ),
+                'progress' => $this->progress($course, $rules[$course->id], $done[$course->id], $userid),
                 'enrolled' => is_enrolled(\context_course::instance($course->id), $userid, '', true),
             ];
         }
@@ -152,5 +156,26 @@ final class path_reader {
         }
         return ['id' => $path->id, 'name' => format_string($path->name), 'enforced' => $enforced, 'steps' => $steps,
             'edges' => $edges];
+    }
+
+    /**
+     * Percent done by the step's own rule: picked activities done, or Moodle's course progress.
+     *
+     * @param \stdClass $course Course
+     * @param array $rule Rule
+     * @param bool $done Step finished
+     * @param int $userid User id
+     * @return int
+     */
+    private function progress(\stdClass $course, array $rule, bool $done, int $userid): int {
+        if ($done) {
+            return 100;
+        }
+        if ($rule['type'] === finished_when::ACTIVITIES && $rule['cmids']) {
+            $port = new moodle_completion_adapter();
+            $count = count(array_filter($rule['cmids'], fn($cmid) => $port->cm_done((int) $course->id, $cmid, $userid)));
+            return (int) round(100 * $count / count($rule['cmids']));
+        }
+        return (int) round((float) \core_completion\progress::get_course_progress_percentage($course, $userid));
     }
 }

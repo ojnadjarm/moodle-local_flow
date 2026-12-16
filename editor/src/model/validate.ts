@@ -1,6 +1,7 @@
 import type { CourseInfo, Flow, Target } from './types';
 import { stepKey } from './types';
-import { cycleKeys, gatesOf, sourceKey, stepOf } from './graph';
+import { cycleKeys, gatesOf, sourceKey } from './graph';
+import { finishedRule, unfinishable } from './finished';
 
 export type Rule = 'cycle' | 'dates' | 'nottracked' | 'nothingcounts';
 
@@ -9,8 +10,8 @@ export interface Issue {
   rule: Rule;
   /** Name of the source or activity the issue is about, when there is one. */
   about?: string;
-  /** Activities to let learners mark done to fix it. */
-  fix?: string[];
+  /** Moodle settings page where it can be fixed. */
+  url?: string;
 }
 
 export interface Facts {
@@ -18,11 +19,10 @@ export interface Facts {
   courses?: CourseInfo[];
 }
 
-/** Problems that block Review: a loop, an end before its start, a step that waits on what cannot be marked done. */
+/** Problems that block Review: a loop, an end before its start, a step that waits on what has no completion conditions. */
 export const validate = (flow: Flow, facts: Facts = {}): Issue[] => {
   const issues: Issue[] = cycleKeys(flow).map((key) => ({ key, rule: 'cycle' as const }));
   const targets = new Map((facts.targets ?? []).map((t) => [t.key, t]));
-  const markable = (t: Target): boolean => t.tracked || stepOf(flow, t.key)?.settings['track'] === true;
   for (const step of flow.steps) {
     const key = stepKey(step);
     const [open, close] = flow.scope === 'path' ? ['starts', 'ends'] as const : ['opens', 'closes'] as const;
@@ -37,15 +37,15 @@ export const validate = (flow: Flow, facts: Facts = {}): Issue[] => {
           const cms = target.kind === 'section'
             ? (facts.targets ?? []).filter((t) => t.kind === 'cm' && t.sectionid === target.id)
             : [target];
-          const tracked = cms.some(markable) || (target.kind === 'cm' && gate.mode === 'score');
-          if (!tracked) issues.push({ key, rule: 'nottracked', about: target.name, fix: cms.map((t) => t.key) });
+          const tracked = cms.some((t) => t.tracked) || (target.kind === 'cm' && gate.mode === 'score');
+          if (!tracked) issues.push({ key, rule: 'nottracked', about: target.name, url: cms[0]?.url });
         }
       }
     } else {
       const course = facts.courses?.find((c) => c.id === step.instanceid);
-      const rule = (step.settings['finished'] ?? flow.settings['finished'] ?? { type: 'all' }) as { type?: string; cmids?: number[] };
-      const counted = rule.type === 'these' ? (rule.cmids ?? []).length : course?.health.activities ?? 1;
-      if (rule.type !== 'keep' && counted === 0) issues.push({ key, rule: 'nothingcounts', about: course?.name ?? '' });
+      if (course && unfinishable(finishedRule(step, course), course)) {
+        issues.push({ key, rule: 'nothingcounts', about: course.name, url: course.health.url });
+      }
     }
   }
   return issues;
