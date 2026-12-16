@@ -49,11 +49,28 @@ class editor_page implements renderable, templatable {
     ) {
     }
 
+    /**
+     * The editor's language strings and the plain words it shows.
+     *
+     * @return array<string, string>
+     */
+    public static function strings(): array {
+        $strings = [];
+        $all = get_string_manager()->load_component_strings('local_flow', current_language());
+        foreach ($all as $key => $text) {
+            if (str_starts_with($key, 'ui:') || str_starts_with($key, 'words:') || str_starts_with($key, 'reason:')) {
+                $strings[$key] = $text;
+            }
+        }
+        return $strings;
+    }
+
     #[\Override]
     public function export_for_template(renderer_base $output): array {
         global $CFG;
         $enabled = $this->scope === 'path' || !empty($CFG->enableavailability);
-        $config = ['scope' => $this->scope, 'id' => $this->id, 'readonly' => !$enabled] + $this->extra;
+        $config = ['scope' => $this->scope, 'id' => $this->id, 'readonly' => !$enabled, 'wwwroot' => $CFG->wwwroot,
+            'sesskey' => sesskey(), 'strings' => self::strings()] + $this->extra;
         return [
             'config' => json_encode($config),
             'disabled' => !$enabled,

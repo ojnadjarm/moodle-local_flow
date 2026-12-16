@@ -64,6 +64,7 @@ $string['summary:courses'] = 'Changed {$a} courses';
 $string['summary:deleted'] = 'Path deleted';
 $string['summary:removed'] = 'Courses taken out of the path';
 $string['summary:turnoff'] = 'Turned the flow off';
+$string['ui:loading'] = 'Loading the editor…';
 $string['undosummary'] = 'Undo: {$a}';
 $string['untitledpath'] = 'Untitled path';
 $string['uptodate'] = 'Up to date';

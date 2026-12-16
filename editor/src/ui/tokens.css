@@ -1,0 +1,22 @@
+.local-flow-root {
+  --lf-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --lf-text: #1d2125;
+  --lf-muted: #5b6470;
+  --lf-line: #dfe3e8;
+  --lf-bg: #ffffff;
+  --lf-panel: #f7f8fa;
+  --lf-dot: #d3d8de;
+  --lf-accent: #0f7c80;
+  --lf-accent-soft: #e3f3f3;
+  --lf-danger: #c0262d;
+  --lf-warn: #8a5a00;
+  --lf-radius: 6px;
+  --lf-row: 36px;
+  --lf-motion: 140ms;
+  font-family: var(--lf-font);
+  font-size: 14px;
+  color: var(--lf-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .local-flow-root { --lf-motion: 0ms; }
+}

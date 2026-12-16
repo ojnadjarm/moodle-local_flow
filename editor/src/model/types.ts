@@ -1,0 +1,152 @@
+export type Scope = 'course' | 'path';
+export type StepKind = 'section' | 'cm' | 'course';
+export type SourceKind = 'cm' | 'section' | 'course' | 'previous';
+export type GateType = 'after' | 'opens' | 'closes' | 'onlyfor' | 'inorder' | 'custom' | 'broken' | 'starts' | 'ends';
+export type GateMode = 'done' | 'passed' | 'score' | 'finished';
+
+export interface Source {
+  kind: SourceKind;
+  id: number;
+}
+
+export interface Gate {
+  type: GateType;
+  show: boolean;
+  sources?: Source[];
+  mode?: GateMode;
+  min?: number;
+  time?: number;
+  target?: string;
+  targetid?: number;
+  json?: string;
+  meaning?: Record<string, unknown>;
+}
+
+export interface Step {
+  kind: StepKind;
+  instanceid: number;
+  gates: Gate[];
+  label: string;
+  x: number | null;
+  y: number | null;
+  settings: Record<string, unknown>;
+  hash: string;
+  needsupdate: boolean;
+  sortorder: number;
+}
+
+export interface Edge {
+  from: string;
+  to: string;
+  kind: 'after' | 'suggested';
+  mode: GateMode;
+  anygroup: number;
+}
+
+export interface Flow {
+  id: number;
+  scope: Scope;
+  contextid: number;
+  courseid: number;
+  name: string;
+  mode: 'free' | 'guided';
+  accesspolicy: string;
+  cohortid: number;
+  settings: Record<string, unknown>;
+  needsupdate: boolean;
+  steps: Step[];
+  suggested: Edge[];
+}
+
+export interface Target {
+  key: string;
+  kind: 'section' | 'cm';
+  id: number;
+  name: string;
+  sectionid: number;
+  number: number;
+  modname: string;
+  visible: boolean;
+  tracked: boolean;
+  graded: boolean;
+  hash: string;
+}
+
+export interface Activity {
+  id: number;
+  name: string;
+  modname: string;
+  tracked: boolean;
+}
+
+export interface Health {
+  siteenabled: boolean;
+  enabled: boolean;
+  activities: number;
+  markable: number;
+  locked: boolean;
+  custom: boolean;
+}
+
+export interface CourseInfo {
+  id: number;
+  name: string;
+  startdate: number;
+  enddate: number;
+  health: Health;
+  activities: Activity[];
+}
+
+export interface Named {
+  id: number;
+  name: string;
+}
+
+export interface Revision {
+  id: number;
+  summary: string;
+  time: number;
+  undone: boolean;
+}
+
+export interface Loaded {
+  flow: Flow;
+  targets?: Target[];
+  groups?: Named[];
+  groupings?: Named[];
+  coursestart?: number;
+  courses?: CourseInfo[];
+  cohorts?: Named[];
+  history: Revision[];
+  canundo: boolean;
+  readonly: boolean;
+}
+
+export interface PlannedWrite {
+  kind: string;
+  targetid: number;
+  label: string;
+  now: string;
+  after: string;
+  conflict: boolean;
+  refused: string;
+  courseid: number;
+  lose: number;
+  gain: number;
+  sampled: boolean;
+}
+
+export interface ApplyResult {
+  revisionid: number;
+  applied: string[];
+  skipped: string[];
+}
+
+export interface FoundCourse {
+  id: number;
+  name: string;
+  shortname: string;
+  category: string;
+}
+
+export const stepKey = (s: { kind: string; instanceid: number }): string => `${s.kind}:${s.instanceid}`;

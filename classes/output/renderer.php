@@ -36,6 +36,11 @@ class renderer extends \plugin_renderer_base {
      */
     protected function render_editor_page(editor_page $page): string {
         $data = $page->export_for_template($this);
+        $version = get_config('local_flow', 'version');
+        $this->page->requires->js_call_amd('local_flow/boot', 'init', [
+            (new \moodle_url('/local/flow/dist/editor.js', ['v' => $version]))->out(false),
+            (new \moodle_url('/local/flow/dist/editor.css', ['v' => $version]))->out(false),
+        ]);
         return $this->render_from_template('local_flow/editor', $data);
     }
 }

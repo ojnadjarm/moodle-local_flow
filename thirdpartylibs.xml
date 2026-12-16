@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>dist</location>
+    <name>Svelte</name>
+    <description>UI runtime, bundled into dist/editor.js; source in editor/.</description>
+    <version>5.61.1</version>
+    <license>MIT</license>
+    <repository>https://github.com/sveltejs/svelte</repository>
+    <copyrights>
+      <copyright>2016-2026 Svelte contributors</copyright>
+    </copyrights>
+  </library>
+  <library>
+    <location>dist</location>
+    <name>Svelte Flow</name>
+    <description>Node editor (@xyflow/svelte), bundled into dist/editor.js.</description>
+    <version>2.1.0</version>
+    <license>MIT</license>
+    <repository>https://github.com/xyflow/xyflow</repository>
+    <copyrights>
+      <copyright>2019-2026 webkid GmbH</copyright>
+    </copyrights>
+  </library>
+  <library>
+    <location>dist</location>
+    <name>dagre</name>
+    <description>Graph layout for "Tidy up" (@dagrejs/dagre), bundled into dist/editor.js.</description>
+    <version>3.1.5</version>
+    <license>MIT</license>
+    <repository>https://github.com/dagrejs/dagre</repository>
+    <copyrights>
+      <copyright>2012-2026 Chris Pettitt and dagre contributors</copyright>
+    </copyrights>
+  </library>
+</libraries>
