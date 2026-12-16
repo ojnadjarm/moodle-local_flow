@@ -41,5 +41,6 @@ navigation_node::override_active_url($listurl);
 $PAGE->navbar->add(format_string($path->name));
 
 echo $OUTPUT->header();
-echo $PAGE->get_renderer('local_flow')->render(new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false)]));
+$editor = new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false)]);
+echo $PAGE->get_renderer('local_flow')->render($editor);
 echo $OUTPUT->footer();

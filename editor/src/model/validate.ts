@@ -1,6 +1,6 @@
 import type { CourseInfo, Flow, Target } from './types';
 import { stepKey } from './types';
-import { cycleKeys, gatesOf, sourceKey } from './graph';
+import { cycleKeys, gatesOf, sourceKey, stepOf } from './graph';
 
 export type Rule = 'cycle' | 'dates' | 'nottracked' | 'nothingcounts';
 
@@ -9,6 +9,8 @@ export interface Issue {
   rule: Rule;
   /** Name of the source or activity the issue is about, when there is one. */
   about?: string;
+  /** Activities to let learners mark done to fix it. */
+  fix?: string[];
 }
 
 export interface Facts {
@@ -20,6 +22,7 @@ export interface Facts {
 export const validate = (flow: Flow, facts: Facts = {}): Issue[] => {
   const issues: Issue[] = cycleKeys(flow).map((key) => ({ key, rule: 'cycle' as const }));
   const targets = new Map((facts.targets ?? []).map((t) => [t.key, t]));
+  const markable = (t: Target): boolean => t.tracked || stepOf(flow, t.key)?.settings['track'] === true;
   for (const step of flow.steps) {
     const key = stepKey(step);
     const [open, close] = flow.scope === 'path' ? ['starts', 'ends'] as const : ['opens', 'closes'] as const;
@@ -31,10 +34,11 @@ export const validate = (flow: Flow, facts: Facts = {}): Issue[] => {
         for (const source of gate.sources ?? []) {
           const target = targets.get(sourceKey(source));
           if (!target) continue;
-          const tracked = target.kind === 'section'
-            ? (facts.targets ?? []).some((t) => t.kind === 'cm' && t.sectionid === target.id && t.tracked)
-            : target.tracked || gate.mode === 'score';
-          if (!tracked) issues.push({ key, rule: 'nottracked', about: target.name });
+          const cms = target.kind === 'section'
+            ? (facts.targets ?? []).filter((t) => t.kind === 'cm' && t.sectionid === target.id)
+            : [target];
+          const tracked = cms.some(markable) || (target.kind === 'cm' && gate.mode === 'score');
+          if (!tracked) issues.push({ key, rule: 'nottracked', about: target.name, fix: cms.map((t) => t.key) });
         }
       }
     } else {

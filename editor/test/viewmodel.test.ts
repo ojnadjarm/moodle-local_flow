@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FlowStore } from '../src/model/store';
 import { setStrings } from '../src/strings';
-import { finishedRule, fromDateInput, health, rows, sourceChoices, toDateInput } from '../src/ui/viewmodel';
+import { conflictKeys, finishedRule, fromDateInput, health, rows, sourceChoices, toDateInput } from '../src/ui/viewmodel';
 import { validate } from '../src/model/validate';
 import { course, courseFlow, pathFlow } from './fixtures';
 
@@ -10,6 +10,7 @@ beforeAll(() => setStrings({
   'ui:startson': 'Starts {$a}', 'ui:inorder': 'Activities in order', 'ui:nottracked': 'Cannot be marked done',
   'ui:issue:nottracked': '“{$a}” cannot be marked done', 'ui:health:fix': '{$a} activities, none can be marked done: we will fix that',
   'ui:health:ok': '{$a->markable} of {$a->all} activities can be marked done', 'ui:onlyfor': 'Only for {$a}',
+  'ui:conflict': 'Changed in Moodle since you opened the editor', 'ui:willtrack': 'Learners can mark it done after Apply',
 }));
 
 describe('step list', () => {
@@ -31,6 +32,25 @@ describe('step list', () => {
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'cm:21', to: 'cm:22' });
     expect(rows(loaded, store.flow, validate(store.flow, loaded))[5]).toMatchObject({ status: 'issue', words: '“Notes” cannot be marked done' });
+  });
+
+  it('shows a conflict and a pending fix', () => {
+    const loaded = courseFlow();
+    const store = new FlowStore(loaded.flow);
+    store.dispatch({ type: 'track', keys: ['cm:21'] });
+    const list = rows(loaded, store.flow, [], new Set(['cm:22']));
+    expect(list[5]).toMatchObject({ status: 'conflict', words: 'Changed in Moodle since you opened the editor' });
+    expect(list[4]?.note).toBe('Learners can mark it done after Apply');
+  });
+
+  it('maps conflicting writes to step keys', () => {
+    const write = { label: '', now: '', after: '', refused: '', lose: 0, gain: 0, sampled: false, courseid: 2 };
+    expect([...conflictKeys([
+      { ...write, kind: 'availability_cm', targetid: 22, conflict: true },
+      { ...write, kind: 'availability_section', targetid: 1, conflict: false },
+      { ...write, kind: 'course_field', targetid: 2, conflict: true },
+    ], 'path')]).toEqual(['course:2']);
+    expect([...conflictKeys([{ ...write, kind: 'availability_cm', targetid: 22, conflict: true }], 'course')]).toEqual(['cm:22']);
   });
 
   it('lists path courses with their health', () => {

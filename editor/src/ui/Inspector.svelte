@@ -10,15 +10,17 @@
   import { defaultPick, describe, finishedRule, groupName, health, nameOf, sourceChoices } from './viewmodel';
   import { t } from '../strings';
 
-  let { loaded, flow, selected, issues, readonly, dispatch, onremove }: {
-    loaded: Loaded; flow: Flow; selected: string; issues: Issue[]; readonly: boolean; dispatch: (c: Command) => void; onremove?: (key: string) => void;
+  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove }: {
+    loaded: Loaded; flow: Flow; selected: string; issues: Issue[]; conflicts: Set<string>; readonly: boolean; dispatch: (c: Command) => void;
+    onremove?: (key: string) => void;
   } = $props();
 
   const step = $derived(stepOf(flow, selected));
   const path = $derived(flow.scope === 'path');
   const course = $derived(path && step ? loaded.courses?.find((c) => c.id === step.instanceid) : undefined);
   const target = $derived(!path ? loaded.targets?.find((x) => x.key === selected) : undefined);
-  const status = $derived(step ? describe(loaded, step, issues) : null);
+  const status = $derived(step ? describe(loaded, step, issues, conflicts) : null);
+  const mine = $derived(issues.filter((i) => i.key === selected));
   const rule = $derived(step && path ? finishedRule(flow, step, course) : null);
   const hiddenUntil = $derived(step ? step.gates.some((g) => !g.show && g.type !== 'custom') : false);
   const onlyfor = $derived(step ? gatesOf(step, 'onlyfor')[0] : undefined);
@@ -43,8 +45,28 @@
       <h2 class="lf-inspector__title" id="lf-inspector-title" tabindex="-1">{nameOf(loaded, selected)}</h2>
       <Chip status={status.status} words={status.words} />
       {#if course}<p class="lf-help">{health(course)}</p>{/if}
-      {#if target && target.kind === 'cm' && !target.tracked}<p class="lf-help">{t('ui:nottracked')}</p>{/if}
+      {#if target && target.kind === 'cm' && !target.tracked}
+        <p class="lf-help">{t(step.settings['track'] === true ? 'ui:willtrack' : 'ui:nottracked')}</p>
+      {/if}
     </header>
+
+    {#each mine as issue (issue.rule + (issue.about ?? ''))}
+      <div class="lf-alert lf-alert--issue">
+        <p>{t(`ui:issue:${issue.rule}`, issue.about ?? '')}</p>
+        {#if issue.fix?.length && !readonly}
+          <button type="button" class="lf-btn" onclick={() => dispatch({ type: 'track', keys: issue.fix ?? [] })}>{t('ui:fixtrack')}</button>
+          <p class="lf-help">{t('ui:fixtrackhelp')}</p>
+        {/if}
+      </div>
+    {/each}
+    {#if conflicts.has(selected)}
+      <div class="lf-alert"><p>{t('ui:conflict')}</p><p class="lf-help">{t('ui:conflicthelp')}</p></div>
+    {:else if step.needsupdate}
+      <div class="lf-alert"><p>{t('ui:needsupdate')}</p><p class="lf-help">{t('ui:needsupdatehelp')}</p></div>
+    {/if}
+    {#if step.gates.some((g) => g.type === 'broken')}
+      <div class="lf-alert lf-alert--issue"><p>{t('ui:broken')}</p><p class="lf-help">{t('ui:brokenhelp')}</p></div>
+    {/if}
 
     {#if path && rule && course}
       <fieldset class="lf-field">

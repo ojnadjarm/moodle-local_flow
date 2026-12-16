@@ -74,7 +74,8 @@ final class criteria implements target_writer {
 
     #[\Override]
     public function same(?string $a, ?string $b): bool {
-        return self::encode($a === null ? null : json_decode($a, true)) === self::encode($b === null ? null : json_decode($b, true));
+        $decode = fn(?string $json) => $json === null ? null : json_decode($json, true);
+        return self::encode($decode($a)) === self::encode($decode($b));
     }
 
     #[\Override]

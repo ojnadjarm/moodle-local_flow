@@ -168,3 +168,7 @@
 .lf-canvas .svelte-flow__edge-path { stroke: #8a939d; stroke-width: 1.5; }
 .lf-canvas .lf-edge--suggested .svelte-flow__edge-path { stroke-dasharray: 5 4; }
 .lf-canvas .svelte-flow__edge.selected .svelte-flow__edge-path, .lf-canvas .svelte-flow__edge:focus-visible .svelte-flow__edge-path { stroke: var(--lf-accent); stroke-width: 2; }
+.lf-alert { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid #e7c983; border-radius: var(--lf-radius); background: #fff9eb; color: var(--lf-warn); }
+.lf-alert p { margin: 0; }
+.lf-alert--issue { border-color: #f0b7ba; background: #fff5f5; color: var(--lf-danger); }
+.lf-alert .lf-help { color: var(--lf-muted); }

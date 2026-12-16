@@ -8,11 +8,11 @@
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
   import { FlowStore } from '../model/store';
-  import type { Flow, FoundCourse, Loaded } from '../model/types';
+  import type { Flow, FoundCourse, Loaded, PlannedWrite } from '../model/types';
   import { stepKey } from '../model/types';
   import { validate } from '../model/validate';
   import type { EditorConfig } from '../main';
-  import { rows } from './viewmodel';
+  import { conflictKeys, rows } from './viewmodel';
   import { t } from '../strings';
 
   let { config, gateway }: { config: EditorConfig; gateway: FlowGateway } = $props();
@@ -26,11 +26,13 @@
   let canRedo = $state(false);
   let live = $state('');
   let mapOpen = $state(false);
+  let conflicts = $state<Set<string>>(new Set());
+  let writes = $state<PlannedWrite[] | null>(null);
 
   const readonly = $derived(config.readonly || (loaded?.readonly ?? false));
   const path = $derived(config.scope === 'path');
   const issues = $derived(loaded && flow ? validate(flow, loaded) : []);
-  const list = $derived(loaded && flow ? rows(loaded, flow, issues) : []);
+  const list = $derived(loaded && flow ? rows(loaded, flow, issues, conflicts) : []);
   const free = $derived(!path && flow?.mode === 'free');
 
   const start = (l: Loaded): void => {
@@ -57,6 +59,16 @@
   const redo = (): void => { store?.redo(); edits = store?.dirty ? edits + 1 : 0; };
 
   const announce = (text: string): void => { live = ''; queueMicrotask(() => (live = text)); };
+
+  const review = async (): Promise<void> => {
+    if (!flow) return;
+    try {
+      writes = await gateway.preview(config.scope, config.id, flow);
+      conflicts = conflictKeys(writes, flow.scope);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  };
 
   const select = (key: string): void => {
     selected = key;
@@ -109,7 +121,7 @@
         <button type="button" class="lf-btn lf-maptoggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>{t(mapOpen ? 'ui:hidemap' : 'ui:showmap')}</button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:undo')} title={t('ui:undo')} disabled={!canUndo} onclick={undo}><Icon name="undo" /></button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:redo')} title={t('ui:redo')} disabled={!canRedo} onclick={redo}><Icon name="redo" /></button>
-        <button type="button" class="lf-btn lf-btn--primary" disabled={readonly || issues.length > 0}>{t('ui:review')}</button>
+        <button type="button" class="lf-btn lf-btn--primary" disabled={readonly || issues.length > 0} onclick={review}>{t('ui:review')}</button>
       </div>
     </header>
 
@@ -133,7 +145,7 @@
         {#if path && selected === ''}
           <PathSettings {loaded} {flow} {readonly} {dispatch} />
         {:else}
-          <Inspector {loaded} {flow} {selected} {issues} readonly={readonly || free} {dispatch} onremove={path ? removeCourse : undefined} />
+          <Inspector {loaded} {flow} {selected} {issues} {conflicts} readonly={readonly || free} {dispatch} onremove={path ? removeCourse : undefined} />
         {/if}
       </aside>
     </div>

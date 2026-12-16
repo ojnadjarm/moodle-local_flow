@@ -1,10 +1,10 @@
-import type { CourseInfo, Flow, Gate, Loaded, Step, Target } from '../model/types';
+import type { CourseInfo, Flow, Gate, Loaded, PlannedWrite, Step, Target } from '../model/types';
 import { stepKey } from '../model/types';
 import { gatesOf, sourceKey } from '../model/graph';
 import type { Issue } from '../model/validate';
 import { t } from '../strings';
 
-export type Status = 'open' | 'opens' | 'locked' | 'custom' | 'broken' | 'needsupdate' | 'issue' | 'hidden';
+export type Status = 'open' | 'opens' | 'locked' | 'custom' | 'broken' | 'needsupdate' | 'conflict' | 'issue' | 'hidden';
 
 export interface Row {
   key: string;
@@ -41,10 +41,11 @@ export const nameOf = (loaded: Loaded, key: string): string => {
 };
 
 /** One plain-words line and a status for a step's rules. */
-export const describe = (loaded: Loaded, step: Step, issues: Issue[]): { status: Status; words: string } => {
+export const describe = (loaded: Loaded, step: Step, issues: Issue[], conflicts: Set<string> = new Set()): { status: Status; words: string } => {
   const key = stepKey(step);
   const issue = issues.find((i) => i.key === key);
   if (issue) return { status: 'issue', words: t(`ui:issue:${issue.rule}`, issue.about ?? '') };
+  if (conflicts.has(key)) return { status: 'conflict', words: t('ui:conflict') };
   if (step.needsupdate) return { status: 'needsupdate', words: t('ui:needsupdate') };
   if (step.gates.some((g) => g.type === 'broken')) return { status: 'broken', words: t('ui:broken') };
   const after = gatesOf(step, 'after');
@@ -86,23 +87,23 @@ export const health = (course: CourseInfo | undefined): string => {
 };
 
 /** Rows of the step list: sections with their activities indented, or courses in path order. */
-export const rows = (loaded: Loaded, flow: Flow, issues: Issue[]): Row[] => {
+export const rows = (loaded: Loaded, flow: Flow, issues: Issue[], conflicts: Set<string> = new Set()): Row[] => {
   const steps = new Map(flow.steps.map((s) => [stepKey(s), s]));
   if (flow.scope === 'path') {
     return flow.steps.map((s) => {
       const key = stepKey(s);
       const course = loaded.courses?.find((c) => c.id === s.instanceid);
-      return { key, depth: 0, name: course?.name ?? key, kind: 'course', modname: '', ...describe(loaded, s, issues), note: health(course) };
+      return { key, depth: 0, name: course?.name ?? key, kind: 'course', modname: '', ...describe(loaded, s, issues, conflicts), note: health(course) };
     });
   }
   return (loaded.targets ?? []).flatMap((target: Target): Row[] => {
     const step = steps.get(target.key);
     if (!step) return [];
     const hidden = !target.visible;
-    const d = describe(loaded, step, issues);
+    const d = describe(loaded, step, issues, conflicts);
     return [{ key: target.key, depth: target.kind === 'cm' ? 1 : 0, name: target.name, kind: target.kind, modname: target.modname,
       status: hidden && d.status === 'open' ? 'hidden' : d.status, words: hidden && d.status === 'open' ? t('ui:hidden') : d.words,
-      note: target.kind === 'cm' && !target.tracked ? t('ui:nottracked') : '' }];
+      note: target.kind !== 'cm' || target.tracked ? '' : t(step.settings['track'] === true ? 'ui:willtrack' : 'ui:nottracked') }];
   });
 };
 
@@ -139,3 +140,9 @@ export const finishedRule = (flow: Flow, step: Step, course?: CourseInfo): { typ
   const type = rule.type === 'these' || rule.type === 'keep' ? rule.type : 'all';
   return { type, cmids: rule.cmids ?? [] };
 };
+
+/** Step keys whose Moodle side changed since the editor loaded, from a preview. */
+export const conflictKeys = (writes: PlannedWrite[], scope: Flow['scope']): Set<string> => new Set(writes.filter((w) => w.conflict).map((w) => {
+  if (scope === 'path') return `course:${w.courseid}`;
+  return `${w.kind === 'availability_section' ? 'section' : 'cm'}:${w.targetid}`;
+}));

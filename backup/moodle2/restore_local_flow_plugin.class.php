@@ -110,7 +110,10 @@ class restore_local_flow_plugin extends restore_local_plugin {
             (new \local_flow\store\restore_remapper())->remap(
                 $this->flowid,
                 $this->task->get_courseid(),
-                fn(string $kind, int $oldid) => (int) $this->get_mappingid($kind === 'cm' ? 'course_module' : 'course_section', $oldid)
+                fn(string $kind, int $oldid) => (int) $this->get_mappingid(
+                    $kind === 'cm' ? 'course_module' : 'course_section',
+                    $oldid
+                )
             );
         }
     }

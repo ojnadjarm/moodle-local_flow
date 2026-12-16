@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AjaxGateway } from '../src/gateway/ajax';
 import { GatewayError } from '../src/gateway/gateway';
+import { courseFlow } from './fixtures';
 
 const reply = (body: unknown, status = 200): Promise<Response> =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
@@ -16,6 +17,19 @@ describe('AjaxGateway', () => {
     expect(loaded.flow.name).toBe('Course flow');
     expect(seen[0]?.url).toBe('https://m.test/lib/ajax/service.php?sesskey=k1&info=local_flow_get_flow');
     expect(JSON.parse(seen[0]?.body ?? '[]')).toEqual([{ index: 0, methodname: 'local_flow_get_flow', args: { scope: 'course', id: 7 } }]);
+  });
+
+  it('sends the wanted flow under the parameter names Moodle declares', async () => {
+    const args: Record<string, unknown>[] = [];
+    const gateway = new AjaxGateway({ wwwroot: '', sesskey: '' }, (_url, init) => {
+      args.push((JSON.parse(String(init.body)) as { args: Record<string, unknown> }[])[0]?.args ?? {});
+      return reply([{ error: false, data: { writes: [], id: 3, revisionid: 0, applied: [], skipped: [] } }]);
+    });
+    const flow = courseFlow().flow;
+    await gateway.preview('course', 7, flow);
+    await gateway.apply('course', 7, flow);
+    await gateway.savePath(0, 5, flow);
+    expect(args.map((a) => Object.keys(a).sort())).toEqual([['flow', 'id', 'scope'], ['flow', 'id', 'scope'], ['contextid', 'id', 'json']]);
   });
 
   it('turns a Moodle exception into a readable error', async () => {

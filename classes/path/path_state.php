@@ -95,7 +95,8 @@ final class path_state {
     private function waits_for(array $gates, array $done, array $names, int $now): string {
         foreach ($gates as $gate) {
             if ($gate->type === gate::STARTS && $gate->time > $now) {
-                return get_string('reason:starts', 'local_flow', userdate($gate->time, get_string('strftimedatefullshort', 'langconfig')));
+                $date = userdate($gate->time, get_string('strftimedatefullshort', 'langconfig'));
+                return get_string('reason:starts', 'local_flow', $date);
             }
             if ($gate->type !== gate::AFTER) {
                 continue;

@@ -109,7 +109,12 @@ final class moodle_completion_adapter implements completion_port {
         }
         sort($activities);
         sort($other);
-        $methods = $DB->get_records_menu('course_completion_aggr_methd', ['course' => $courseid], '', 'COALESCE(criteriatype, 0), method');
+        $methods = $DB->get_records_menu(
+            'course_completion_aggr_methd',
+            ['course' => $courseid],
+            '',
+            'COALESCE(criteriatype, 0), method'
+        );
         return ['activities' => $activities, 'aggregation' => (int) ($methods[0] ?? self::ALL),
             'activityaggregation' => (int) ($methods[COMPLETION_CRITERIA_TYPE_ACTIVITY] ?? self::ALL), 'other' => $other];
     }
@@ -129,7 +134,8 @@ final class moodle_completion_adapter implements completion_port {
         if ($criteria !== null) {
             $data = (object) ['id' => $courseid, 'criteria_activity' => array_fill_keys($criteria['activities'], 1)];
             (new \completion_criteria_activity())->update_config($data);
-            foreach ([null => $criteria['aggregation'], COMPLETION_CRITERIA_TYPE_ACTIVITY => $criteria['activityaggregation']] as $type => $method) {
+            $methods = [null => $criteria['aggregation'], COMPLETION_CRITERIA_TYPE_ACTIVITY => $criteria['activityaggregation']];
+            foreach ($methods as $type => $method) {
                 $aggregation = new \completion_aggregation(['course' => $courseid, 'criteriatype' => $type ?: null]);
                 $aggregation->setMethod($method);
                 $aggregation->save();

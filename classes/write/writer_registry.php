@@ -43,13 +43,14 @@ final class writer_registry {
     }
 
     /**
-     * The writers of one course's restrictions.
+     * The writers of one course's restrictions and its "mark as done" fixes.
      *
      * @param \local_flow\course\course_port $port Course port
      * @return self
      */
     public static function course(\local_flow\course\course_port $port): self {
-        return new self([new availability_section($port), new availability_cm($port)]);
+        return new self([new availability_section($port), new availability_cm($port),
+            new cm_completion(new \local_flow\path\moodle_completion_adapter())]);
     }
 
     /**

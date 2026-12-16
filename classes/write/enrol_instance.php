@@ -105,7 +105,10 @@ final class enrol_instance implements target_writer {
     #[\Override]
     public function describe(int $targetid, ?string $data): string {
         $names = array_map(fn($id) => '“' . $this->port->cohort_name($id) . '”', array_keys(self::cohorts($data)));
-        return $names ? get_string('words:people', 'local_flow', implode(', ', $names)) : get_string('words:nopeople', 'local_flow');
+        if (!$names) {
+            return get_string('words:nopeople', 'local_flow');
+        }
+        return get_string('words:people', 'local_flow', implode(', ', $names));
     }
 
     #[\Override]

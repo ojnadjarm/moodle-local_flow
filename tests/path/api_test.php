@@ -90,7 +90,8 @@ final class api_test extends \advanced_testcase {
         $graph = api::path_graph($path->id, $student->id);
         $this->assertSame(['upnext', 'waiting', 'waiting'], array_column($graph['steps'], 'state'));
         $this->assertFalse($graph['enforced']);
-        $this->assertSame(array_map(fn($c) => (int) $c[0]->id, array_slice($courses, 0, 3)), array_column($graph['steps'], 'courseid'));
+        $expected = array_map(fn($c) => (int) $c[0]->id, array_slice($courses, 0, 3));
+        $this->assertSame($expected, array_column($graph['steps'], 'courseid'));
         $this->assertCount(2, $graph['edges']);
         $this->assertStringContainsString($courses[0][0]->fullname, $graph['steps'][1]['reason']);
 

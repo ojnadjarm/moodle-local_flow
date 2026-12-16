@@ -51,7 +51,8 @@ final class moodle_course_adapter_test extends \advanced_testcase {
         $this->assertTrue($targets['cm:' . $page->cmid]['tracked']);
         $this->assertTrue($targets['cm:' . $quiz->cmid]['graded']);
         $this->assertSame(sha1(''), $targets['cm:' . $other->cmid]['hash']);
-        $this->assertSame([$page->cmid], array_map('intval', $port->tracked_by_section()[$targets['cm:' . $page->cmid]['sectionid']]));
+        $sectionid = $targets['cm:' . $page->cmid]['sectionid'];
+        $this->assertSame([$page->cmid], array_map('intval', $port->tracked_by_section()[$sectionid]));
         $this->assertSame($quiz->cmid, $port->cm_for_gradeitem($port->gradeitem_for_cm($quiz->cmid)));
 
         $after = (new writer())->write([gate::after([new source(source::CM, $page->cmid)])], $port);

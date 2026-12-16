@@ -59,7 +59,21 @@ describe('validate', () => {
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'cm:21', to: 'cm:22' });
     store.dispatch({ type: 'connect', from: 'section:1', to: 'section:2' });
-    expect(validate(store.flow, loaded)).toEqual([{ key: 'cm:22', rule: 'nottracked', about: 'Notes' }]);
+    expect(validate(store.flow, loaded)).toEqual([{ key: 'cm:22', rule: 'nottracked', about: 'Notes', fix: ['cm:21'] }]);
+  });
+
+  it('clears the issue once the fix lets learners mark it done', () => {
+    const loaded = courseFlow();
+    loaded.targets = loaded.targets!.map((t) => (t.kind === 'cm' && t.sectionid === 1 ? { ...t, tracked: false } : t));
+    const store = new FlowStore(loaded.flow);
+    store.dispatch({ type: 'connect', from: 'section:1', to: 'section:2' });
+    const [issue] = validate(store.flow, loaded);
+    expect(issue).toEqual({ key: 'section:2', rule: 'nottracked', about: 'Welcome', fix: ['cm:11', 'cm:12'] });
+    store.dispatch({ type: 'track', keys: issue?.fix ?? [] });
+    expect(validate(store.flow, loaded)).toEqual([]);
+    expect(store.flow.steps.find((s) => s.instanceid === 11)?.settings['track']).toBe(true);
+    store.undo();
+    expect(validate(store.flow, loaded)).toHaveLength(1);
   });
 
   it('finds a course where nothing counts', () => {

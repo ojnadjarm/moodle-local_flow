@@ -4,7 +4,8 @@
 
   let { status, words }: { status: Status; words: string } = $props();
   const icons: Record<Status, string> = {
-    open: 'open', opens: 'calendar', locked: 'lock', custom: 'custom', broken: 'warn', needsupdate: 'warn', issue: 'warn', hidden: 'eye',
+    open: 'open', opens: 'calendar', locked: 'lock', custom: 'custom', broken: 'warn', needsupdate: 'warn', conflict: 'warn', issue: 'warn',
+    hidden: 'eye',
   };
 </script>
 
@@ -22,6 +23,6 @@
   .lf-chip__text { overflow: hidden; text-overflow: ellipsis; }
   .lf-chip--locked, .lf-chip--opens { color: var(--lf-text); }
   .lf-chip--custom { border-style: dashed; }
-  .lf-chip--needsupdate { color: var(--lf-warn); border-color: #e7c983; background: #fff9eb; }
+  .lf-chip--needsupdate, .lf-chip--conflict { color: var(--lf-warn); border-color: #e7c983; background: #fff9eb; }
   .lf-chip--issue, .lf-chip--broken { color: var(--lf-danger); border-color: #f0b7ba; background: #fff5f5; }
 </style>

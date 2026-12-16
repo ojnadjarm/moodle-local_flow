@@ -27,12 +27,12 @@ export class AjaxGateway implements FlowGateway {
   }
 
   async preview(scope: Scope, id: number, flow: Flow): Promise<PlannedWrite[]> {
-    const reply = await this.call<{ writes: PlannedWrite[] }>('local_flow_preview_flow', { scope, id, json: JSON.stringify(flow) });
+    const reply = await this.call<{ writes: PlannedWrite[] }>('local_flow_preview_flow', { scope, id, flow: JSON.stringify(flow) });
     return reply.writes;
   }
 
   apply(scope: Scope, id: number, flow: Flow): Promise<ApplyResult> {
-    return this.call('local_flow_apply_flow', { scope, id, json: JSON.stringify(flow) });
+    return this.call('local_flow_apply_flow', { scope, id, flow: JSON.stringify(flow) });
   }
 
   undo(scope: Scope, id: number): Promise<ApplyResult> {

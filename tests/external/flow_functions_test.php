@@ -112,6 +112,42 @@ final class flow_functions_test extends \core_external\tests\externallib_testcas
     }
 
     /**
+     * A section nobody can mark done waits on the fix: Apply turns on manual completion and keeps it when the flow goes off.
+     */
+    public function test_mark_as_done_fix(): void {
+        global $DB;
+        [$course, $page, $other, $port, $teacher] = $this->setup_course();
+        $this->setUser($teacher);
+        $sectionid = (int) $DB->get_field('course_sections', 'id', ['course' => $course->id, 'section' => 2]);
+        $flow = json_decode(get_flow::execute('course', $course->id)['json'], true)['flow'];
+        $flow['mode'] = 'guided';
+        foreach ($flow['steps'] as $i => $step) {
+            if ($step['kind'] === 'cm' && $step['instanceid'] == $page->cmid) {
+                $flow['steps'][$i]['gates'] = [['type' => 'after', 'show' => true, 'mode' => 'done',
+                    'sources' => [['kind' => 'section', 'id' => $sectionid]]]];
+            }
+            if ($step['kind'] === 'cm' && $step['instanceid'] == $other->cmid) {
+                $flow['steps'][$i]['settings'] = ['track' => true];
+            }
+        }
+        $preview = preview_flow::execute('course', $course->id, json_encode($flow));
+        $preview = \core_external\external_api::clean_returnvalue(preview_flow::execute_returns(), $preview);
+        $kinds = array_column($preview['writes'], 'kind');
+        sort($kinds);
+        $this->assertSame(['availability_cm', 'cm_completion'], $kinds);
+
+        apply_flow::execute('course', $course->id, json_encode($flow));
+        $this->assertEquals(COMPLETION_TRACKING_MANUAL, $DB->get_field('course_modules', 'completion', ['id' => $other->cmid]));
+        $this->assertStringContainsString((string) $other->cmid, (string) $port->current('cm:' . $page->cmid));
+
+        $flow = json_decode(get_flow::execute('course', $course->id)['json'], true)['flow'];
+        $flow['mode'] = 'free';
+        apply_flow::execute('course', $course->id, json_encode($flow));
+        $this->assertNull($port->current('cm:' . $page->cmid));
+        $this->assertEquals(COMPLETION_TRACKING_MANUAL, $DB->get_field('course_modules', 'completion', ['id' => $other->cmid]));
+    }
+
+    /**
      * Students may not call any of them.
      */
     public function test_student_refused(): void {

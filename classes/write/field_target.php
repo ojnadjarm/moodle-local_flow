@@ -86,7 +86,8 @@ abstract class field_target implements target_writer {
     #[\Override]
     public function owned_left(?string $state, array $owned): array {
         $now = self::fields($state);
-        $fields = array_filter($owned['fields'] ?? [], fn($f, $name) => ($now[$name] ?? null) === $f['after'], ARRAY_FILTER_USE_BOTH);
+        $unchanged = fn($f, $name) => ($now[$name] ?? null) === $f['after'];
+        $fields = array_filter($owned['fields'] ?? [], $unchanged, ARRAY_FILTER_USE_BOTH);
         return $fields ? ['fields' => $fields] : [];
     }
 

@@ -29,6 +29,7 @@ use local_flow\model\flow;
 use local_flow\model\step;
 use local_flow\store\flow_repository;
 use local_flow\store\revision_repository;
+use local_flow\write\cm_completion;
 use local_flow\write\planned_write;
 use local_flow\write\writer_registry;
 
@@ -110,8 +111,9 @@ final class course_flow_service {
         ));
         $wanted = flow::from_array($data);
         $steps = array_map(fn(step $s) => $s->with(['needsupdate' => false]), array_values($wanted->steps()));
-        return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $current->id, 'scope' => flow::SCOPE_COURSE, 'contextid' => $current->contextid,
-            'courseid' => $current->courseid, 'name' => $current->name, 'accesspolicy' => 'open', 'cohortid' => 0]);
+        return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $current->id, 'scope' => flow::SCOPE_COURSE,
+            'contextid' => $current->contextid, 'courseid' => $current->courseid, 'name' => $current->name,
+            'accesspolicy' => 'open', 'cohortid' => 0]);
     }
 
     /**
@@ -143,7 +145,12 @@ final class course_flow_service {
         $applier = new applier($this->writers);
         if ($wanted->mode === flow::MODE_FREE) {
             $stored = (new flow_repository())->save($wanted, $userid);
-            return $applier->remove_owned($stored, $userid, get_string('summary:turnoff', 'local_flow'));
+            return $applier->remove_owned(
+                $stored,
+                $userid,
+                get_string('summary:turnoff', 'local_flow'),
+                fn($owned) => $owned->kind !== cm_completion::KIND
+            );
         }
         $writes = $this->preview($wanted);
         $summary = get_string('summary:changed', 'local_flow', count($writes));
@@ -175,7 +182,7 @@ final class course_flow_service {
             return;
         }
         foreach (planner::course_wants($wanted, $this->port) as $want) {
-            if ($want['kind'] === 'availability_cm') {
+            if ($want['kind'] === 'availability_cm' || $want['kind'] === cm_completion::KIND) {
                 require_capability('moodle/course:manageactivities', \context_module::instance($want['targetid']));
             }
         }
