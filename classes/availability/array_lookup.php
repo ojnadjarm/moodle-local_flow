@@ -34,6 +34,7 @@ final class array_lookup implements lookup {
      * @param int[] $cmids Activities in the course
      * @param array<int, int> $gradeitems Grade item id => course module id
      * @param array<int, int[]> $tracked Section id => tracked course module ids
+     * @param int $start Course start date
      */
     public function __construct(
         /** @var int[] Activities. */
@@ -42,6 +43,8 @@ final class array_lookup implements lookup {
         private readonly array $gradeitems = [],
         /** @var array<int, int[]> Tracked activities per section. */
         private readonly array $tracked = [],
+        /** @var int Course start. */
+        private readonly int $start = 0,
     ) {
     }
 
@@ -64,5 +67,10 @@ final class array_lookup implements lookup {
     #[\Override]
     public function tracked_by_section(): array {
         return $this->tracked;
+    }
+
+    #[\Override]
+    public function course_start(): int {
+        return $this->start;
     }
 }

@@ -58,4 +58,11 @@ interface lookup {
      * @return array<int, int[]>
      */
     public function tracked_by_section(): array;
+
+    /**
+     * Course start date.
+     *
+     * @return int
+     */
+    public function course_start(): int;
 }
