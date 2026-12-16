@@ -40,8 +40,8 @@
   <div class="lf-inspector">
     <header class="lf-inspector__head">
       {#if onback}
-        <button type="button" class="lf-btn lf-btn--quiet lf-back" title={t('ui:backtosettings:key')} onclick={onback}>
-          <Icon name="left" />{t('ui:backtosettings')}</button>
+        <button type="button" class="lf-btn lf-btn--quiet lf-back" title={t(path ? 'ui:backtosettings:key' : 'ui:backtocourse:key')} onclick={onback}>
+          <Icon name="left" />{t(path ? 'ui:backtosettings' : 'ui:coursesettings')}</button>
       {/if}
       <p class="lf-kicker">{t(path ? 'ui:course' : 'ui:step')}</p>
       <h2 class="lf-inspector__title" id="lf-inspector-title" tabindex="-1">

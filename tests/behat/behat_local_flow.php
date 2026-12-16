@@ -121,6 +121,46 @@ class behat_local_flow extends behat_base {
     }
 
     /**
+     * Clicks, or drags 60 px from, a spot of the map or the step list where no card, link or control is.
+     *
+     * @When /^I (?P<action>click|drag) on empty space in the (?P<where>map|list)$/
+     * @param string $action click or drag
+     * @param string $where map or list
+     */
+    public function i_act_on_empty_space(string $action, string $where): void {
+        $selector = $where === 'map' ? '.lf-canvas .svelte-flow__pane' : 'nav.lf-pane--list';
+        $spot = $this->evaluate_script(<<<JS
+            (() => {
+                const pane = document.querySelector('{$selector}');
+                const box = pane.getBoundingClientRect();
+                for (let y = Math.ceil(box.bottom) - 12; y > box.top + 12; y -= 12) {
+                    for (let x = Math.ceil(box.left) + 12; x < box.right - 12; x += 12) {
+                        const on = document.elementFromPoint(x, y);
+                        if (on === pane || (on && pane.contains(on) && !on.closest('button, a, input, select, label, .svelte-flow__node, .svelte-flow__edge, .svelte-flow__panel'))) {
+                            return [x, y];
+                        }
+                    }
+                }
+                return null;
+            })()
+        JS);
+        if (!$spot) {
+            throw new \Behat\Mink\Exception\ExpectationException("No empty space in the {$where}", $this->getSession());
+        }
+        $move = fn(int $x, int $y): array => ['type' => 'pointerMove', 'duration' => 50, 'origin' => 'viewport', 'x' => $x, 'y' => $y];
+        [$x, $y] = array_map('intval', $spot);
+        $steps = [$move($x, $y), ['type' => 'pointerDown', 'button' => 0]];
+        if ($action === 'drag') {
+            $steps[] = $move($x + 30, $y - 20);
+            $steps[] = $move($x + 60, $y - 40);
+        }
+        $steps[] = ['type' => 'pointerUp', 'button' => 0];
+        $this->getSession()->getDriver()->getWebDriver()->execute(\Facebook\WebDriver\Remote\DriverCommand::ACTIONS, [
+            'actions' => [['type' => 'pointer', 'id' => 'mouse', 'parameters' => ['pointerType' => 'mouse'], 'actions' => $steps]],
+        ]);
+    }
+
+    /**
      * Visits a URL, expects the permission error, then leaves the error page.
      *
      * @param moodle_url $url Page

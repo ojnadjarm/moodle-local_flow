@@ -5,6 +5,7 @@
   import ReviewList from './ReviewList.svelte';
   import Sheet from './Sheet.svelte';
   import CourseSearch from './CourseSearch.svelte';
+  import CourseSettings from './CourseSettings.svelte';
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
   import PathSettings from './PathSettings.svelte';
@@ -14,7 +15,7 @@
   import { pageName } from '../gateway/page';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
-  import { pathKey } from '../model/keys';
+  import { emptySpace, pathKey } from '../model/keys';
   import { inferMode, orderState } from '../model/mode';
   import { quickStart, type QuickStart } from '../model/quickstarts';
   import { saveState } from '../model/save';
@@ -57,7 +58,8 @@
   const syncName = pageName();
 
   const start = (l: Loaded): void => {
-    if (!loaded) wizard = config.wizard === true;
+    const first = !loaded;
+    if (first) wizard = config.wizard === true;
     loaded = l;
     edits = 0;
     writes = null;
@@ -68,7 +70,7 @@
       canUndo = store?.canUndo ?? false;
       canRedo = store?.canRedo ?? false;
     });
-    if (!selected && !path) selected = l.flow.steps[0] ? stepKey(l.flow.steps[0]) : '';
+    if (first && !path) selected = l.flow.steps[0] ? stepKey(l.flow.steps[0]) : '';
     if (l.flow.steps.length) wizard = false;
     if (path) syncName(l.flow.name);
   };
@@ -214,6 +216,7 @@
     select(key);
   };
   const back = (): void => select('');
+  const onlistclick = (e: MouseEvent): void => { if (selected && emptySpace(e.target as Element)) back(); };
   const edgeSelected = (): boolean => !!document.querySelector('.lf-canvas .svelte-flow__edge.selected');
 
   const onkeydown = (e: KeyboardEvent): void => {
@@ -232,7 +235,7 @@
       return;
     }
     const inside = target === document.body || !!target.closest?.('.lf-app');
-    const action = path && !sheet && inside ? pathKey(e, target, selected) : null;
+    const action = !sheet && inside ? pathKey(e, target, selected, path) : null;
     if (action === 'remove' && !readonly && !edgeSelected()) {
       e.preventDefault();
       removeCourse(selected);
@@ -291,26 +294,27 @@
       {#if removed}<button type="button" class="lf-linkbtn" bind:this={undoButton} title={t('ui:undo')} onclick={undoRemove}>{t('ui:undoremove')}</button>{/if}
     </p>{/if}
     <div class="lf-body">
-      <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')}>
-        {#if path}
-          <button type="button" class="lf-settingsrow" aria-current={selected === '' ? 'true' : undefined}
-            title={selected === '' ? undefined : t('ui:backtosettings:key')} aria-keyshortcuts={selected === '' ? undefined : 'Escape'}
-            onclick={back}>{#if selected !== ''}<Icon name="left" />{/if}{t('ui:pathsettings')}</button>
-        {/if}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')} onclick={onlistclick}>
+        <button type="button" class="lf-settingsrow" aria-current={selected === '' ? 'true' : undefined}
+          title={selected === '' ? undefined : t(path ? 'ui:backtosettings:key' : 'ui:backtocourse:key')} aria-keyshortcuts={selected === '' ? undefined : 'Escape'}
+          onclick={back}>{#if selected !== ''}<Icon name="left" />{/if}{t(path ? 'ui:pathsettings' : 'ui:coursesettings')}</button>
         <StepList rows={list} {selected} {path} {readonly} onselect={select} onmove={move} />
         {#if path && !readonly}
           <CourseSearch {gateway} contextid={flow.contextid} exclude={flow.steps.map((s) => s.instanceid)} onadd={addCourse} />
         {/if}
       </nav>
       <section class="lf-pane lf-pane--canvas" class:lf-pane--open={mapOpen}>
-        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} {readonly} {dispatch} onselect={select} {announce} />
+        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} {readonly} {dispatch} onselect={select} {announce} onpaneclick={back} />
       </section>
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
         {#if path && selected === ''}
           <PathSettings {loaded} {flow} {readonly} {dispatch} {gateway} />
+        {:else if selected === ''}
+          <CourseSettings {order} courseid={config.id} wwwroot={config.wwwroot} onhelp={() => (sheet = 'help')} />
         {:else}
           <Inspector {loaded} {flow} {selected} {issues} {conflicts} {readonly} {dispatch} wwwroot={config.wwwroot}
-            onremove={path ? removeCourse : undefined} onback={path ? back : undefined} />
+            onremove={path ? removeCourse : undefined} onback={back} />
         {/if}
       </aside>
     </div>

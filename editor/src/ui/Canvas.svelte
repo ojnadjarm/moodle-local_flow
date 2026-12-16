@@ -11,9 +11,9 @@
   import type { CardData, Row } from './viewmodel';
   import { t } from '../strings';
 
-  let { flow, targets, rows, selected, readonly, dispatch, onselect, announce }: {
+  let { flow, targets, rows, selected, readonly, dispatch, onselect, announce, onpaneclick }: {
     flow: Flow; targets: Target[]; rows: Row[]; selected: string; readonly: boolean;
-    dispatch: (cmd: Command) => void; onselect: (key: string) => void; announce: (text: string) => void;
+    dispatch: (cmd: Command) => void; onselect: (key: string) => void; announce: (text: string) => void; onpaneclick: () => void;
   } = $props();
 
   const nodeTypes = { step: StepCard };
@@ -99,7 +99,7 @@
   <p id="lf-card-help" class="lf-sr">{t('ui:cardhelp')}</p>
   <SvelteFlow bind:nodes bind:edges {nodeTypes} minZoom={0.2} maxZoom={1.5}
     snapGrid={[8, 8]} nodesFocusable={false} deleteKey={['Delete', 'Backspace']} isValidConnection={(c) => c.source !== c.target}
-    {onconnect} {ondelete} onnodedragstop={ondragstop} proOptions={{ hideAttribution: true }}
+    {onconnect} {ondelete} onnodedragstop={ondragstop} onpaneclick={() => { if (selected) onpaneclick(); }} proOptions={{ hideAttribution: true }}
     ariaLabelConfig={{ 'edge.a11yDescription.default': t('ui:edgehelp'), 'handle.ariaLabel': t('ui:handle') }}>
     <Background gap={16} size={1} />
     <CanvasTools {ontidy} {readonly} width={() => box?.clientWidth ?? 0} />
