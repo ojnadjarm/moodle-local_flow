@@ -1,16 +1,24 @@
 import { expect, test } from '@playwright/test';
 import { confirmModal, courseId, logIn } from './helpers';
 
-test('the canvas keeps room at 1366 with the course index open', async ({ browser }) => {
+test('the canvas keeps room at 1366 with the course index open or closed', async ({ browser }) => {
   const page = await logIn(browser, 'lf_teacher');
   const id = await courseId(page, 'LF-WELCOME');
   await page.goto(`/local/flow/flow.php?id=${id}`);
-  await expect(page.locator('#theme_boost-drawers-courseindex')).toHaveClass(/show/);
+  const main = page.locator('#page');
   const canvas = page.locator('.lf-pane--canvas');
-  await expect(canvas).toBeVisible();
-  expect((await canvas.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(560);
-  for (const pane of ['.lf-pane--list', '.lf-pane--inspector']) {
-    expect((await page.locator(pane).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(240);
+  for (const open of [true, false]) {
+    if ((await main.getAttribute('class'))?.includes('show-drawer-left') !== open) {
+      await page.locator(open ? '.drawer-left-toggle [data-action="toggle"]'
+        : '#theme_boost-drawers-courseindex [data-action="closedrawer"]').click();
+    }
+    if (open) await expect(main).toHaveClass(/show-drawer-left/);
+    else await expect(main).not.toHaveClass(/show-drawer-left/);
+    await expect(canvas).toBeVisible();
+    await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(560);
+    for (const pane of ['.lf-pane--list', '.lf-pane--inspector']) {
+      await expect.poll(async () => (await page.locator(pane).boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(240);
+    }
   }
 });
 
