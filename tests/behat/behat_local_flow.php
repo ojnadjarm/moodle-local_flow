@@ -76,7 +76,25 @@ class behat_local_flow extends behat_base {
      * @param string $type Page type
      */
     public function i_should_be_denied_the_page(string $identifier, string $type): void {
-        $url = $this->resolve_page_instance_url($type, $identifier);
+        $this->assert_denied($this->resolve_page_instance_url($type, $identifier));
+    }
+
+    /**
+     * Opens a named Path flow page and checks Moodle refuses it for lack of permission.
+     *
+     * @Then /^I should be denied the "(?P<page>[^"]*)" page$/
+     * @param string $page Page name
+     */
+    public function i_should_be_denied_the_named_page(string $page): void {
+        $this->assert_denied($this->resolve_page_url($page));
+    }
+
+    /**
+     * Visits a URL, expects the permission error, then leaves the error page.
+     *
+     * @param moodle_url $url Page
+     */
+    private function assert_denied(moodle_url $url): void {
         $this->getSession()->visit($this->locate_path($url->out_as_local_url(false)));
         $text = $this->getSession()->getPage()->getText();
         if (

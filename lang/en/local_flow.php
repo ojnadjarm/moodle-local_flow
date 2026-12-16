@@ -24,7 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['confirmdelete'] = 'Delete the path “{$a}”? What it changed in its courses and still owns is removed; everything else stays.';
 $string['courseflow'] = 'Course flow';
+$string['coursescount'] = '{$a} courses';
 $string['error:criterialocked'] = 'Learners already have progress in this course, so what finishes it cannot change.';
 $string['error:cycle'] = 'These steps wait for each other in a circle, so none of them could ever open.';
 $string['error:nopath'] = 'This path does not exist.';
@@ -35,8 +37,14 @@ $string['event:flow_undone'] = 'Flow change undone';
 $string['event:path_created'] = 'Path created';
 $string['event:path_deleted'] = 'Path deleted';
 $string['flow:edit'] = 'Edit the flow of a course';
+$string['flow:managepaths'] = 'Create and change paths of courses';
 $string['flowtitle'] = '{$a}: Path flow';
 $string['loading'] = 'Loading the editor…';
+$string['needsupdate'] = 'Needs update';
+$string['newpath'] = 'New path';
+$string['nopaths'] = 'No paths yet. A path puts courses in order for a group of people.';
+$string['paths'] = 'Paths';
+$string['pathtitle'] = 'Path: {$a}';
 $string['pluginname'] = 'Path flow';
 $string['privacy:metadata:local_flow'] = 'Course flows and paths.';
 $string['privacy:metadata:local_flow:name'] = 'The name of the flow or path.';
@@ -57,6 +65,8 @@ $string['summary:deleted'] = 'Path deleted';
 $string['summary:removed'] = 'Courses taken out of the path';
 $string['summary:turnoff'] = 'Turned the flow off';
 $string['undosummary'] = 'Undo: {$a}';
+$string['untitledpath'] = 'Untitled path';
+$string['uptodate'] = 'Up to date';
 $string['words:afterdone'] = 'after {$a->what} is done';
 $string['words:afterfinished'] = 'after {$a->what} is finished';
 $string['words:afterpassed'] = 'after {$a->what} is passed';

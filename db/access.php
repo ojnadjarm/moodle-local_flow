@@ -34,4 +34,13 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    'local/flow:managepaths' => [
+        'riskbitmask' => RISK_CONFIG | RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSECAT,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+            'coursecreator' => CAP_ALLOW,
+        ],
+    ],
 ];

@@ -71,6 +71,89 @@ final class path_service {
     }
 
     /**
+     * Checks the user may manage paths in a category or site context.
+     *
+     * @param \context $context Category or system context
+     * @return \context
+     */
+    public static function require_manage(\context $context): \context {
+        if (!in_array($context->contextlevel, [CONTEXT_SYSTEM, CONTEXT_COURSECAT])) {
+            throw new \moodle_exception('error:nopath', 'local_flow');
+        }
+        require_capability('local/flow:managepaths', $context);
+        return $context;
+    }
+
+    /**
+     * Checks the user may manage a stored path.
+     *
+     * @param int $id Path id
+     * @return \context
+     */
+    public static function require_manage_path(int $id): \context {
+        return self::require_manage(\context::instance_by_id((new self())->get($id)->contextid));
+    }
+
+    /**
+     * Saves a draft path: flow tables only, nothing in the courses changes.
+     *
+     * @param int $id Path id, 0 for new
+     * @param \context $context Context of a new path
+     * @param array $data Editor data
+     * @param int $userid User
+     * @return flow Saved path
+     */
+    public function save(int $id, \context $context, array $data, int $userid): flow {
+        $stored = $id ? $this->get($id) : null;
+        $data['scope'] = flow::SCOPE_PATH;
+        $data['mode'] = flow::MODE_GUIDED;
+        $data['id'] = $stored?->id ?? 0;
+        $data['contextid'] = $stored?->contextid ?? $context->id;
+        $data['courseid'] = 0;
+        $data['accesspolicy'] = $stored?->accesspolicy ?? open_gate::POLICY;
+        $data['name'] = trim((string) ($data['name'] ?? '')) ?: get_string('untitledpath', 'local_flow');
+        $path = flow::from_array($data);
+        $known = $stored ? array_keys($stored->steps()) : [];
+        foreach ($path->steps() as $key => $step) {
+            if (!in_array($key, $known, true)) {
+                require_capability('moodle/course:update', \context_course::instance($step->instanceid));
+            }
+        }
+        $saved = $this->repository->save($path, $userid);
+        if (!$stored) {
+            \local_flow\event\path_created::create([
+                'objectid' => $saved->id,
+                'context' => \context::instance_by_id($saved->contextid),
+                'other' => ['name' => $saved->name],
+            ])->trigger();
+        }
+        return $saved;
+    }
+
+    /**
+     * Courses the user may put in a path: only those they can edit.
+     *
+     * @param string $query Search words
+     * @param int $limit Most results
+     * @return array[] Each: id, name, shortname, category
+     */
+    public function search_courses(string $query, int $limit = 20): array {
+        $courses = \core_course_category::search_courses(
+            ['search' => $query],
+            ['limit' => $limit],
+            ['moodle/course:update']
+        );
+        $result = [];
+        foreach ($courses as $course) {
+            $context = \context_course::instance($course->id);
+            $result[] = ['id' => (int) $course->id, 'name' => format_string($course->fullname, true, ['context' => $context]),
+                'shortname' => format_string($course->shortname, true, ['context' => $context]),
+                'category' => format_string(\core_course_category::get($course->category, IGNORE_MISSING, true)?->name ?? '')];
+        }
+        return $result;
+    }
+
+    /**
      * A stored path or an exception.
      *
      * @param int $id Path id

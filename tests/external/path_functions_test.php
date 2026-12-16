@@ -1,0 +1,84 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Tests for the path web services.
+ *
+ * @package    local_flow
+ * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_flow\external;
+
+use core_external\external_api;
+use local_flow\store\flow_repository;
+use PHPUnit\Framework\Attributes\CoversClass;
+
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/webservice/tests/helpers.php');
+
+/**
+ * save_path, delete_path and search_courses with their permission checks.
+ */
+#[CoversClass(save_path::class)]
+#[CoversClass(delete_path::class)]
+#[CoversClass(search_courses::class)]
+final class path_functions_test extends \externallib_advanced_testcase {
+    /**
+     * A course creator saves, finds only editable courses, and deletes; a student cannot.
+     */
+    public function test_creator_and_student(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $mine = $gen->create_course(['fullname' => 'Welcome aboard']);
+        $gen->create_course(['fullname' => 'Welcome party']);
+        $creator = $gen->create_user();
+        $creatorrole = $DB->get_field('role', 'id', ['shortname' => 'coursecreator']);
+        role_assign($creatorrole, $creator->id, \context_system::instance());
+        $gen->enrol_user($creator->id, $mine->id, 'editingteacher');
+        $this->setUser($creator);
+
+        $found = external_api::clean_returnvalue(
+            search_courses::execute_returns(),
+            search_courses::execute('Welcome', 0)
+        );
+        $this->assertSame([(int) $mine->id], array_column($found, 'id'));
+
+        $json = json_encode(['name' => 'Starters', 'steps' => [['kind' => 'course', 'instanceid' => $mine->id, 'gates' => [],
+            'sortorder' => 0]]]);
+        $saved = external_api::clean_returnvalue(save_path::execute_returns(), save_path::execute(0, 0, $json));
+        $path = (new flow_repository())->get($saved['id']);
+        $this->assertSame('Starters', $path->name);
+        $this->assertCount(1, $path->steps());
+
+        $student = $gen->create_and_enrol($mine, 'student');
+        $this->setUser($student);
+        try {
+            save_path::execute(0, 0, $json);
+            $this->fail('A student saved a path');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame('nopermissions', $e->errorcode);
+        }
+
+        $this->setUser($creator);
+        delete_path::execute($saved['id']);
+        $this->assertNull((new flow_repository())->get($saved['id']));
+    }
+}

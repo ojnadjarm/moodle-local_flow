@@ -49,4 +49,22 @@ $functions = [
         'type' => 'write',
         'ajax' => true,
     ],
+    'local_flow_save_path' => [
+        'classname' => \local_flow\external\save_path::class,
+        'description' => 'Saves a draft path; nothing in the courses changes.',
+        'type' => 'write',
+        'ajax' => true,
+    ],
+    'local_flow_delete_path' => [
+        'classname' => \local_flow\external\delete_path::class,
+        'description' => 'Deletes a path and removes what it wrote and still owns.',
+        'type' => 'write',
+        'ajax' => true,
+    ],
+    'local_flow_search_courses' => [
+        'classname' => \local_flow\external\search_courses::class,
+        'description' => 'Searches the courses the user can edit, to put in a path.',
+        'type' => 'read',
+        'ajax' => true,
+    ],
 ];
