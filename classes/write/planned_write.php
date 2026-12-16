@@ -69,6 +69,8 @@ final class planned_write {
         public readonly int $gain = 0,
         /** @var bool Sampled. */
         public readonly bool $sampled = false,
+        /** @var string Why it cannot be written, empty when it can. */
+        public readonly string $refused = '',
     ) {
     }
 
@@ -102,7 +104,8 @@ final class planned_write {
             $this->courseid,
             $lose,
             $gain,
-            $sampled
+            $sampled,
+            $this->refused
         );
     }
 
@@ -115,7 +118,7 @@ final class planned_write {
         return [
             'kind' => $this->kind, 'targetid' => $this->targetid, 'label' => $this->label, 'now' => $this->nowwords,
             'after' => $this->afterwords, 'conflict' => $this->conflict, 'courseid' => $this->courseid,
-            'lose' => $this->lose, 'gain' => $this->gain, 'sampled' => $this->sampled,
+            'lose' => $this->lose, 'gain' => $this->gain, 'sampled' => $this->sampled, 'refused' => $this->refused,
         ];
     }
 }

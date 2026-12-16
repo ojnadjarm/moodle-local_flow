@@ -45,6 +45,7 @@ final class structures {
             'now' => new external_value(PARAM_TEXT, 'Plain words for now'),
             'after' => new external_value(PARAM_TEXT, 'Plain words after the change'),
             'conflict' => new external_value(PARAM_BOOL, 'Changed in Moodle since loaded'),
+            'refused' => new external_value(PARAM_TEXT, 'Why it cannot be written, empty when it can'),
             'courseid' => new external_value(PARAM_INT, 'Course'),
             'lose' => new external_value(PARAM_INT, 'Learners who lose access'),
             'gain' => new external_value(PARAM_INT, 'Learners who gain access'),

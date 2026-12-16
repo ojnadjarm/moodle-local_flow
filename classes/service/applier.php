@@ -73,7 +73,7 @@ final class applier {
         foreach ($writes as $write) {
             $writer = $this->writers->get($write->kind);
             $current = $writer->current($write->targetid);
-            if ($write->conflict || !$writer->same($current, $write->before)) {
+            if ($write->conflict || $write->refused !== '' || !$writer->same($current, $write->before)) {
                 $skipped[] = $write->label;
                 continue;
             }

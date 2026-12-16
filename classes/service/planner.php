@@ -73,7 +73,11 @@ final class planner {
                 $writer->describe($want['targetid'], $current),
                 $writer->describe($want['targetid'], $want['after']),
                 $conflict,
-                (int) ($want['courseid'] ?? 0)
+                (int) ($want['courseid'] ?? 0),
+                0,
+                0,
+                false,
+                (string) ($want['refused'] ?? '')
             );
         }
         return $writes;
