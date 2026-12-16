@@ -55,8 +55,8 @@ final class path_state {
      * States per course id, in path order.
      *
      * @param flow $path Path
-     * @param array<int, bool> $done Finished per course id
-     * @param array<int, string> $names Course names per id
+     * @param bool[] $done Finished per course id
+     * @param string[] $names Course names per id
      * @param int $userid User id
      * @param int $now Time now
      * @return array<int, array{state: string, reason: string, enforced: bool}>
@@ -87,8 +87,8 @@ final class path_state {
      * Why a course waits, empty when it does not.
      *
      * @param gate[] $gates Course step gates
-     * @param array<int, bool> $done Finished per course id
-     * @param array<int, string> $names Course names per id
+     * @param bool[] $done Finished per course id
+     * @param string[] $names Course names per id
      * @param int $now Time now
      * @return string
      */

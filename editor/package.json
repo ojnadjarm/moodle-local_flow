@@ -7,10 +7,12 @@
   "scripts": {
     "build": "svelte-check --fail-on-warnings && vite build",
     "test": "vitest run",
-    "check": "svelte-check"
+    "check": "svelte-check",
+    "e2e": "playwright test -c e2e"
   },
   "devDependencies": {
     "@dagrejs/dagre": "^3.1.5",
+    "@playwright/test": "^1.66.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@xyflow/svelte": "^2.1.0",
     "svelte": "^5.61.1",

@@ -2,3 +2,4 @@ node_modules/
 editor/dist-spike/
 .research/
 *.log
+editor/test-results/

@@ -53,7 +53,7 @@ final class planner {
      * Planned writes for the wanted states.
      *
      * @param array[] $wants Each: kind, targetid, label, after, courseid
-     * @param array<string, string> $seen Hash of the state the user saw, by kind:targetid
+     * @param string[] $seen Hash of the state the user saw, by kind:targetid
      * @return planned_write[]
      */
     public function plan(array $wants, array $seen = []): array {

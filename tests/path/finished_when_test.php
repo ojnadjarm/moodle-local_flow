@@ -120,6 +120,18 @@ final class finished_when_test extends \advanced_testcase {
     }
 
     /**
+     * Turning tracking on for a course made without it also shows learners the completion buttons.
+     */
+    public function test_tracking_on_shows_completion_conditions(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 0]);
+        $DB->set_field('course', 'showcompletionconditions', null, ['id' => $course->id]);
+        (new moodle_completion_adapter())->write_fields($course->id, ['enablecompletion' => 1]);
+        $this->assertEquals(1, $DB->get_field('course', 'showcompletionconditions', ['id' => $course->id]));
+    }
+
+    /**
      * Once a learner has progress the rule is refused, never unlocked.
      */
     public function test_locked_course_refused(): void {

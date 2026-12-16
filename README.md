@@ -27,7 +27,8 @@ again. What to try, as which user, and how to do it all with the keyboard: [test
 
 - Editor source: `editor/` (TypeScript, Svelte 5, Svelte Flow). `npm ci && npm run build` writes `dist/editor.js` and
   `dist/editor.css`.
-- Tests: PHPUnit (`tests/`), Behat (`tests/behat/`), vitest (`editor/`).
+- Tests: PHPUnit (`tests/`), Behat (`tests/behat/`), vitest (`editor/`), and two end-to-end journeys in `editor/e2e/`
+  (`npm run e2e` against a site with the demo; `LF_BASE_URL`, and `LF_RESET` set to the reset command to start clean).
 
 ## License
 

@@ -93,8 +93,8 @@ final class compiler {
     /**
      * Steps' gates from what core holds, with the stored meanings.
      *
-     * @param array<string, string|null> $json Core JSON per target key
-     * @param array<string, array> $stored Step settings per target key
+     * @param array $json Core JSON per target key
+     * @param array[] $stored Step settings per target key
      * @param lookup $lookup Course facts
      * @param reader|null $reader Reader
      * @return array<string, array{gates: gate[], needsupdate: bool}>

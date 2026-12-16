@@ -32,8 +32,8 @@ final class array_lookup implements lookup {
      * Builds the lookup.
      *
      * @param int[] $cmids Activities in the course
-     * @param array<int, int> $gradeitems Grade item id => course module id
-     * @param array<int, int[]> $tracked Section id => tracked course module ids
+     * @param int[] $gradeitems Grade item id => course module id
+     * @param int[][] $tracked Section id => tracked course module ids
      * @param int $start Course start date
      */
     public function __construct(

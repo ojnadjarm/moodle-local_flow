@@ -43,6 +43,7 @@ final class planned_write {
      * @param int $lose Learners who lose access
      * @param int $gain Learners who gain access
      * @param bool $sampled Impact counted on a sample
+     * @param string $refused Why Moodle would not keep it, empty when it would
      */
     public function __construct(
         /** @var string Kind. */

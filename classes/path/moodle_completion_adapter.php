@@ -73,8 +73,12 @@ final class moodle_completion_adapter implements completion_port {
     public function write_fields(int $courseid, array $fields): void {
         global $CFG;
         require_once($CFG->dirroot . '/course/lib.php');
-        $allowed = array_intersect_key($fields, ['enablecompletion' => 1, 'startdate' => 1, 'enddate' => 1]);
-        update_course((object) (['id' => $courseid] + array_map('intval', $allowed)));
+        $allowed = array_map('intval', array_intersect_key($fields, ['enablecompletion' => 1, 'startdate' => 1, 'enddate' => 1]));
+        if (!empty($allowed['enablecompletion']) && get_course($courseid)->showcompletionconditions === null) {
+            $default = get_config('moodlecourse', 'showcompletionconditions');
+            $allowed['showcompletionconditions'] = $default === false ? 1 : (int) $default;
+        }
+        update_course((object) (['id' => $courseid] + $allowed));
     }
 
     #[\Override]

@@ -34,7 +34,7 @@ final class describer {
     /**
      * Builds a describer.
      *
-     * @param array<string, string> $names Step key => name
+     * @param string[] $names Step key => name
      */
     public function __construct(
         /** @var array<string, string> Names. */
