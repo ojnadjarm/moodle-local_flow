@@ -90,6 +90,20 @@ class behat_local_flow extends behat_base {
     }
 
     /**
+     * Marks a course finished for a user, as core does when the course's last activity is done.
+     *
+     * @Given /^"(?P<username>[^"]*)" has finished the course "(?P<shortname>[^"]*)"$/
+     * @param string $username User name
+     * @param string $shortname Course short name
+     */
+    public function has_finished_the_course(string $username, string $shortname): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/completion/completion_completion.php');
+        $userid = $this->get_user_id_by_identifier($username);
+        (new completion_completion(['userid' => $userid, 'course' => $this->get_course_id($shortname)]))->mark_complete();
+    }
+
+    /**
      * Visits a URL, expects the permission error, then leaves the error page.
      *
      * @param moodle_url $url Page

@@ -106,6 +106,8 @@ final class api_test extends \advanced_testcase {
 
         $outsider = $gen->create_user();
         $this->assertSame([], api::paths_for_user($outsider->id));
+        $this->assertTrue((new path_reader())->takes_any($student->id));
+        $this->assertFalse((new path_reader())->takes_any($outsider->id));
         $this->expectException(\moodle_exception::class);
         api::path_graph($path->id, $outsider->id);
     }

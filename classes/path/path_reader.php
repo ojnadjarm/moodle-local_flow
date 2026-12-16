@@ -69,6 +69,21 @@ final class path_reader {
     }
 
     /**
+     * Whether a user takes any path.
+     *
+     * @param int $userid User id
+     * @return bool
+     */
+    public function takes_any(int $userid): bool {
+        foreach ($this->repository->paths() as $path) {
+            if ($this->member($path, $userid)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Paths a user takes, by name.
      *
      * @param int $userid User id

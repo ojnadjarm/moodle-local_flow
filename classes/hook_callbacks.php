@@ -29,6 +29,25 @@ namespace local_flow;
  */
 class hook_callbacks {
     /**
+     * Adds "My paths" to the primary navigation for users who take a path.
+     *
+     * @param \core\hook\navigation\primary_extend $hook Hook
+     */
+    public static function primary_extend(\core\hook\navigation\primary_extend $hook): void {
+        global $USER;
+        if (!isloggedin() || isguestuser() || !(new path\path_reader())->takes_any((int) $USER->id)) {
+            return;
+        }
+        $hook->get_primaryview()->add(
+            get_string('mypaths', 'local_flow'),
+            new \moodle_url('/local/flow/mypaths.php'),
+            \navigation_node::TYPE_ROOTNODE,
+            null,
+            'local_flow_mypaths'
+        );
+    }
+
+    /**
      * Adds the "Path flow" course tab for users who may edit the course's flow.
      *
      * @param \core\hook\navigation\secondary_extend $hook Hook

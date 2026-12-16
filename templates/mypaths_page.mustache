@@ -1,0 +1,82 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_flow/mypaths_page
+
+    The paths a learner takes, each course with its state and progress.
+
+    Example context (json):
+    {
+        "haspaths": true,
+        "paths": [{
+            "id": 1, "name": "Onboarding", "summary": "1 of 2 courses done", "progress": 50, "anyorder": true,
+            "courses": [
+                {"number": 1, "name": "Basics", "url": "#", "state": "done", "chip": "Done", "chipclass": "bg-success text-white",
+                 "reason": "", "progress": 100, "upnext": false},
+                {"number": 2, "name": "Tools", "url": "#", "state": "upnext", "chip": "Up next", "chipclass": "bg-primary text-white",
+                 "reason": "", "progress": 0, "upnext": true}
+            ]
+        }]
+    }
+}}
+<div class="local-flow-mypaths" data-region="local-flow-mypaths">
+    {{^haspaths}}
+        <p>{{#str}}mypaths:none, local_flow{{/str}}</p>
+    {{/haspaths}}
+    {{#paths}}
+        <section class="card mb-4" data-region="local-flow-mypath" aria-labelledby="local-flow-mypath-{{id}}">
+            <div class="card-body">
+                <h3 class="h4 card-title" id="local-flow-mypath-{{id}}">{{name}}</h3>
+                <p class="mb-2">{{summary}}</p>
+                <div class="progress" style="height: .5rem" role="progressbar" aria-label="{{summary}}"
+                        aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar bg-success" style="width: {{progress}}%"></div>
+                </div>
+                {{#anyorder}}<p class="text-muted small mt-2 mb-0">{{#str}}mypaths:anyorder, local_flow{{/str}}</p>{{/anyorder}}
+            </div>
+            <ol class="list-group list-group-flush">
+                {{#courses}}
+                    <li class="list-group-item py-3" data-state="{{state}}">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <div class="d-flex align-items-start gap-3 flex-grow-1" style="flex-basis: 16rem; min-width: 0">
+                                <span class="text-muted fw-bold" aria-hidden="true">{{number}}</span>
+                                <div class="flex-grow-1" style="min-width: 0">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <a class="fw-bold" href="{{url}}">{{name}}</a>
+                                        <span class="badge {{chipclass}}">{{chip}}</span>
+                                    </div>
+                                    {{#reason}}<div class="small text-muted">{{reason}}</div>{{/reason}}
+                                    <div class="d-flex align-items-center gap-2 mt-2">
+                                        <div class="progress flex-grow-1" style="height: .375rem; max-width: 20rem" role="progressbar"
+                                                aria-label="{{#str}}mypaths:courseprogress, local_flow, {{progress}}{{/str}}"
+                                                aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">
+                                            <div class="progress-bar" style="width: {{progress}}%"></div>
+                                        </div>
+                                        <span class="small text-muted text-nowrap">{{#str}}mypaths:courseprogress, local_flow, {{progress}}{{/str}}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            {{#upnext}}
+                                <a class="btn btn-primary" href="{{url}}">{{#str}}continue{{/str}}<span class="visually-hidden">: {{name}}</span></a>
+                            {{/upnext}}
+                        </div>
+                    </li>
+                {{/courses}}
+            </ol>
+        </section>
+    {{/paths}}
+</div>
