@@ -29,14 +29,15 @@
       searched = value.trim() !== '';
     }, 250);
   };
-  const add = (more: Person[]): void => {
+  const add = (more: Person[]): number => {
     const next = addPeople(people ?? [], more);
-    added = t('ui:who:added', next.length - (people ?? []).length);
+    added = '';
     onchange({ type: 'people', people: next });
+    return next.length - (people ?? []).length;
   };
   const addCourse = async (): Promise<void> => {
     if (!from) return;
-    add(await gateway.searchPeople(pathid, '', Number(from)));
+    added = t('ui:who:added', add(await gateway.searchPeople(pathid, '', Number(from))));
     from = '';
   };
   const visible = $derived(found.filter((p) => !(people ?? []).some((x) => x.id === p.id)));
@@ -92,7 +93,7 @@
         {/if}
       {/if}
       <p class="lf-help" role="status">{(people ?? []).length === 0 ? t('ui:who:none')
-        : (people ?? []).length === 1 ? t('ui:who:countone') : t('ui:who:count', (people ?? []).length)}{#if added} · {added}{/if}</p>
+        : (people ?? []).length === 1 ? t('ui:who:countone') : t('ui:who:count', (people ?? []).length)}{#if added}<span class="lf-people__added">{added}</span>{/if}</p>
       {#if (people ?? []).length}
         <ul class="lf-people__list">
           {#each people ?? [] as p (p.id)}
