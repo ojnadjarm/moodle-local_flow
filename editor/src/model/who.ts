@@ -3,7 +3,7 @@ import type { Flow, Loaded, Named, Person } from './types';
 
 export type WhoMode = 'people' | 'group';
 
-/** People picked by hand (the path's own group) or a group that already exists. */
+/** People picked by hand (the path's own cohort) or a cohort that already exists. */
 export const whoMode = (flow: Flow): WhoMode => (Array.isArray(flow.people) ? 'people' : 'group');
 
 /** Groups the path can take; its own group shows as picked people when the user may edit it. */

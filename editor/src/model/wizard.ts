@@ -22,7 +22,7 @@ export interface WizardState {
 }
 
 /** Defaults: one after another, hidden until the previous course is finished, people picked by hand when the user may,
- * else the only group of people when there is one. */
+ * else the only cohort when there is one. */
 export const startWizard = (loaded: Loaded): WizardState => {
   const people = Array.isArray(loaded.flow.people) ? loaded.flow.people : null;
   return { name: '', shape: 'linear', courses: [], rules: {}, dates: {}, policy: 'hidden', people,

@@ -1,5 +1,5 @@
 @local @local_flow @javascript
-Feature: The path editor takes courses out with Del, shows course actions as buttons, and makes its own group of people
+Feature: The path editor takes courses out with Del, shows course actions as buttons, and creates its own cohort
   In order to shape a path of courses quickly
   As a manager
   I need keyboard shortcuts, clear buttons, an obvious way back to Path settings and a Who picker that works
@@ -51,21 +51,21 @@ Feature: The path editor takes courses out with Del, shows course actions as but
     Then "Course 1" "button" should exist in the "nav.lf-pane--list" "css_element"
     And I should not see "is out of the path"
 
-  Scenario: Who lists the site's groups of people on a site-level path
+  Scenario: Who lists the site's cohorts on a site-level path
     Given the following "cohorts" exist:
       | name     | idnumber | contextlevel | reference |
       | Starters | ST       | System       |           |
       | Managers | MG       | System       |           |
     And I am on the "Onboarding" "local_flow > Path" page logged in as "manager1"
-    When I click on "A group that already exists" "radio"
-    Then "//select[@aria-label='A group that already exists']/option[.='Starters']" "xpath_element" should exist
-    And "//select[@aria-label='A group that already exists']/option[.='Managers']" "xpath_element" should exist
+    When I click on "Pick a cohort" "radio"
+    Then "//select[@aria-label='Pick a cohort']/option[.='Starters']" "xpath_element" should exist
+    And "//select[@aria-label='Pick a cohort']/option[.='Managers']" "xpath_element" should exist
 
-  Scenario: With no groups yet the picker says so, and picked people become the path's own group on Save
+  Scenario: With no cohorts yet the picker says so, and picked people become the path's own cohort on Save
     Given I am on the "Onboarding" "local_flow > Path" page logged in as "manager1"
-    When I click on "A group that already exists" "radio"
-    Then I should see "No groups of people yet."
-    When I click on "People I pick" "radio"
+    When I click on "Pick a cohort" "radio"
+    Then I should see "No cohorts yet."
+    When I click on "Create a cohort" "radio"
     And I set the field "Add people" to "Lena"
     And I click on "Lena Learner" "button" in the ".lf-people" "css_element"
     Then I should see "1 person picked"

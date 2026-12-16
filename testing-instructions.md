@@ -1,7 +1,7 @@
 # Testing Path flow
 
-Path flow lets a teacher put a course's sections and activities in order, and a manager put courses in order for a group of
-people. Everything it writes is plain Moodle (restrictions, completion, cohort enrolments, course dates), shown first in a review.
+Path flow lets a teacher put a course's sections and activities in order, and a manager put courses in order for a
+cohort. Everything it writes is plain Moodle (restrictions, completion, cohort enrolments, course dates), shown first in a review.
 
 ## 1. Set up the demo (2 minutes)
 
@@ -11,7 +11,7 @@ On a Moodle 5.x site with the plugin installed, as the web server user:
 php local/flow/cli/fixture.php
 ```
 
-It creates a "Path flow demo" category with 6 courses, 8 users and the group of people "New starters", and prints the URLs to
+It creates a "Path flow demo" category with 6 courses, 8 users and the cohort "New starters", and prints the URLs to
 start from. It never touches other courses and is safe to run again. Every demo user has the password `Flowdemo-2026!`.
 
 | User | Who | What they test |
@@ -54,7 +54,7 @@ The courses start in the states a real site has:
    - **Finished when**, per course: **Course completion** where the course has criteria (Onboarding 4 and 5), else
      **These activities**, listing only activities with completion conditions, each with its condition in words; the
      others are greyed with a **Set completion** link. Path flow never changes completion settings;
-   - **Who**: "New starters"; **Next course**: Open, **Hidden until the previous course is finished** (default) or
+   - **Who**: **Pick a cohort**, "New starters" (or **Create a cohort** from people you add); **Next course**: Open, **Hidden until the previous course is finished** (default) or
      **Not enrolled until the previous course is finished**, with a preview of what a learner sees; dates are optional.
 3. **Save** writes the path after one confirm; **See what changes** shows, course by course, the enrolment of
    "New starters" and the lock first.

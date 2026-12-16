@@ -1,6 +1,6 @@
 @local @local_flow
 Feature: Managers keep the paths of courses
-  In order to put courses in order for a group of people
+  In order to put courses in order for a cohort
   As a manager
   I need a Paths page that only path managers reach
 

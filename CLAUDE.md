@@ -15,10 +15,10 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   section's tracked set, restores links to empty sections, and flags drift so the next apply follows the activities.
 - **Paths** (`paths.php`, `path.php`, category or site, `local/flow:managepaths`): a 4-screen wizard (name and shape, courses,
   finished when, who and when) or the editor; writes one cohort enrolment per course, the lock and course dates. Who is
-  always a cohort: **People I pick** (user search, "Add everyone learning in" a course) makes the path's own cohort on Save
+  always a cohort: **Create a cohort** (user search, "Add everyone learning in" a course) makes the path's own cohort on Save
   (`path\path_cohort`: system context, idnumber `local_flow_path_<id>`, component `local_flow`, name = path name), keeps its
   members and name in step, and deletes it with the path (never a cohort it did not make); needs `moodle/cohort:manage` +
-  `assign` at site level, else only "A group that already exists" (cohorts of the path's context and its parents).
+  `assign` at site level, else only **Pick a cohort** (cohorts of the path's context and its parents). The UI says "cohort", never "group of people" (T2688, `editor/test/wording.test.ts`).
 - **Path editor keys**: Del/Backspace takes the selected course out (Undo in the notice, Ctrl+Z), Esc and "← Path settings"
   (list row and inspector top) go back to Path settings; "Edit this course's flow" and "Take out of the path" are buttons
   at the top of the course inspector. **Click away** (T2687): a still click on empty map or step-list space, or Esc, deselects and

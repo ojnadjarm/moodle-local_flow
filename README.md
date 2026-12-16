@@ -4,7 +4,7 @@ A Moodle plugin that lets a course creator draw how learners move:
 
 - **Inside a course**: what unlocks what, and when. Path flow writes real Moodle restrictions from the drawing.
 - **Across courses**: a path of courses in order, "after this course is finished", start and end dates. Path flow sets up
-  course completion, enrolment of a group of people and course dates, and shows learners a "My paths" page.
+  course completion, enrolment of a cohort and course dates, and shows learners a "My paths" page.
 
 It hides the Moodle settings behind a 4-screen wizard and a visual editor, shows a review of every change before it is
 applied, keeps an undo history, and never removes rules made by hand.
@@ -20,7 +20,7 @@ Copy this folder to `local/flow` in your Moodle and visit Site administration, N
 
 ## Try it
 
-`php local/flow/cli/fixture.php` builds a demo category with courses, users and a group of people; `cli/reset.php` starts it
+`php local/flow/cli/fixture.php` builds a demo category with courses, users and a cohort; `cli/reset.php` starts it
 again. What to try, as which user, and how to do it all with the keyboard: [testing-instructions.md](testing-instructions.md).
 
 ## Develop

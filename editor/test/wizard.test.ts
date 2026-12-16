@@ -11,7 +11,7 @@ const empty = () => {
 };
 
 describe('path wizard', () => {
-  it('starts one after another, locked until the previous course is finished, with the only group of people', () => {
+  it('starts one after another, locked until the previous course is finished, with the only cohort', () => {
     const state = startWizard(empty());
     expect(state).toMatchObject({ shape: 'linear', policy: 'hidden', cohortid: 4, courses: [] });
     expect(wizardFlow(empty().flow, state).accesspolicy).toBe('hidden');
