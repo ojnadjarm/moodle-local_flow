@@ -2,7 +2,10 @@ import type { CourseInfo, Flow, Gate, Loaded, PlannedWrite, Step, Target } from 
 import { stepKey } from '../model/types';
 import { gatesOf, sourceKey } from '../model/graph';
 import type { Issue } from '../model/validate';
+import { defaultPick } from '../model/wizard';
 import { t } from '../strings';
+
+export { defaultPick };
 
 export type Status = 'open' | 'opens' | 'locked' | 'custom' | 'broken' | 'needsupdate' | 'conflict' | 'issue' | 'hidden';
 
@@ -127,11 +130,6 @@ export const fromDateInput = (value: string): number | null | undefined => {
   return Math.floor(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() / 1000);
 };
 
-/** Activities picked by default: those learners can mark done, or all when none can (Review then adds the fix). */
-export const defaultPick = (course: CourseInfo): number[] => {
-  const markable = course.activities.filter((a) => a.tracked).map((a) => a.id);
-  return markable.length ? markable : course.activities.map((a) => a.id);
-};
 
 /** The "Finished when" rule of a course step: its own, the path's, or "These activities" with the default pick. */
 export const finishedRule = (flow: Flow, step: Step, course?: CourseInfo): { type: 'all' | 'these' | 'keep'; cmids: number[] } => {

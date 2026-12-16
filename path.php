@@ -27,6 +27,7 @@ require_once(__DIR__ . '/../../config.php');
 use local_flow\service\path_service;
 
 $id = required_param('id', PARAM_INT);
+$wizard = optional_param('wizard', 0, PARAM_BOOL);
 require_login();
 $context = path_service::require_manage_path($id);
 $path = (new path_service())->get($id);
@@ -41,6 +42,6 @@ navigation_node::override_active_url($listurl);
 $PAGE->navbar->add(format_string($path->name));
 
 echo $OUTPUT->header();
-$editor = new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false)]);
+$editor = new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false), 'wizard' => (bool) $wizard]);
 echo $PAGE->get_renderer('local_flow')->render($editor);
 echo $OUTPUT->footer();

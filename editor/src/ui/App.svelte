@@ -9,6 +9,7 @@
   import PathSettings from './PathSettings.svelte';
   import QuickStarts from './QuickStarts.svelte';
   import StepList from './StepList.svelte';
+  import Wizard from './Wizard.svelte';
   import { moodleConfirm, type Confirm } from '../gateway/confirm';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
@@ -37,6 +38,7 @@
   let sheet = $state<'' | 'review' | 'history'>('');
   let busy = $state(false);
   let notice = $state('');
+  let wizard = $state(false);
 
   const readonly = $derived(config.readonly || (loaded?.readonly ?? false));
   const path = $derived(config.scope === 'path');
@@ -45,6 +47,7 @@
   const free = $derived(!path && flow?.mode === 'free');
 
   const start = (l: Loaded): void => {
+    if (!loaded) wizard = config.wizard === true;
     loaded = l;
     edits = 0;
     writes = null;
@@ -56,6 +59,7 @@
       canRedo = store?.canRedo ?? false;
     });
     if (!selected && !path) selected = l.flow.steps[0] ? stepKey(l.flow.steps[0]) : '';
+    if (l.flow.steps.length) wizard = false;
   };
 
   $effect(() => {
@@ -117,6 +121,17 @@
     });
   };
 
+  const wizardDone = async (message: string): Promise<void> => {
+    await reload();
+    wizard = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('wizard');
+    window.history.replaceState(null, '', url);
+    notice = message;
+    window.scrollTo({ top: 0 });
+    announce(message);
+  };
+
   const pickStart = (start: QuickStart): void => {
     if (!loaded || !flow) return;
     dispatch({ type: 'replace', flow: quickStart(start, { ...loaded, flow }) });
@@ -156,6 +171,8 @@
     <p class="lf-error" role="alert">{error}</p>
   {:else if !loaded || !flow}
     <p class="lf-pad">{t('ui:loading')}</p>
+  {:else if wizard && path}
+    <Wizard {loaded} {gateway} id={config.id} {confirm} ondone={wizardDone} />
   {:else}
     <header class="lf-top">
       <div class="lf-top__title">
