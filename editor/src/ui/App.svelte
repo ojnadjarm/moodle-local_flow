@@ -11,6 +11,7 @@
   import StepList from './StepList.svelte';
   import Wizard from './Wizard.svelte';
   import { moodleConfirm, type Confirm } from '../gateway/confirm';
+  import { pageName } from '../gateway/page';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
   import { quickStart, type QuickStart } from '../model/quickstarts';
@@ -45,6 +46,7 @@
   const issues = $derived(loaded && flow ? validate(flow, loaded) : []);
   const list = $derived(loaded && flow ? rows(loaded, flow, issues, conflicts) : []);
   const free = $derived(!path && flow?.mode === 'free');
+  const syncName = pageName();
 
   const start = (l: Loaded): void => {
     if (!loaded) wizard = config.wizard === true;
@@ -60,6 +62,7 @@
     });
     if (!selected && !path) selected = l.flow.steps[0] ? stepKey(l.flow.steps[0]) : '';
     if (l.flow.steps.length) wizard = false;
+    if (path) syncName(l.flow.name);
   };
 
   $effect(() => {
@@ -98,17 +101,20 @@
     return '';
   });
   const turningoff = $derived(!path && flow?.mode === 'free' && loaded?.flow.mode === 'guided');
-  const applicable = $derived(turningoff || (writes ?? []).some((w) => !w.conflict && !w.refused));
+  const renamed = $derived(path && !!flow && flow.name !== loaded?.flow.name);
+  const applicable = $derived(turningoff || renamed || (writes ?? []).some((w) => !w.conflict && !w.refused));
   const apply = async (): Promise<void> => {
     if (!flow || !writes) return;
     const count = writes.filter((w) => !w.conflict && !w.refused).length;
-    if (!(await confirm(t('ui:confirmtitle'), t(turningoff ? 'ui:turnoff' : count === 1 ? 'ui:confirmone' : 'ui:confirmtext', count), t('ui:apply')))) return;
+    const text = turningoff ? 'ui:turnoff' : count === 0 ? 'ui:renameonly' : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
+    if (!(await confirm(t('ui:confirmtitle'), t(text, count), t('ui:apply')))) return;
     const wanted = flow;
     await run(async () => {
       const result = await gateway.apply(config.scope, config.id, wanted);
       sheet = '';
       await reload();
       const skipped = result.skipped.length ? ` ${t('ui:skippedn', result.skipped.join(', '))}` : '';
+      if (!result.applied.length && count === 0) return t('ui:renamed') + skipped;
       return t(result.applied.length === 1 ? 'ui:appliedone' : 'ui:applied', result.applied.length) + skipped;
     });
   };
