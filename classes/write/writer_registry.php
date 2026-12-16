@@ -1,0 +1,78 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Registry of target writers.
+ *
+ * @package    local_flow
+ * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_flow\write;
+
+/**
+ * Writers by kind; a new thing to write is one more writer here.
+ */
+final class writer_registry {
+    /** @var target_writer[] Writers by kind. */
+    private array $writers = [];
+
+    /**
+     * Builds a registry.
+     *
+     * @param target_writer[] $writers Writers
+     */
+    public function __construct(array $writers = []) {
+        foreach ($writers as $writer) {
+            $this->add($writer);
+        }
+    }
+
+    /**
+     * The writers of one course's restrictions.
+     *
+     * @param \local_flow\course\course_port $port Course port
+     * @return self
+     */
+    public static function course(\local_flow\course\course_port $port): self {
+        return new self([new availability_section($port), new availability_cm($port)]);
+    }
+
+    /**
+     * Adds a writer.
+     *
+     * @param target_writer $writer Writer
+     * @return self
+     */
+    public function add(target_writer $writer): self {
+        $this->writers[$writer->kind()] = $writer;
+        return $this;
+    }
+
+    /**
+     * The writer of a kind.
+     *
+     * @param string $kind Kind
+     * @return target_writer
+     */
+    public function get(string $kind): target_writer {
+        if (!isset($this->writers[$kind])) {
+            throw new \coding_exception('No writer for ' . $kind);
+        }
+        return $this->writers[$kind];
+    }
+}

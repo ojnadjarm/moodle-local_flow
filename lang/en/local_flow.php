@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['courseflow'] = 'Course flow';
 $string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
 $string['pluginname'] = 'Path flow';
 $string['privacy:metadata:local_flow'] = 'Course flows and paths.';
@@ -34,3 +35,22 @@ $string['privacy:metadata:local_flow_revision'] = 'Changes applied to Moodle by 
 $string['privacy:metadata:local_flow_revision:summary'] = 'What the change did, in plain words.';
 $string['privacy:metadata:local_flow_revision:timecreated'] = 'When the change was applied.';
 $string['privacy:metadata:local_flow_revision:userid'] = 'The user who applied or undid the change.';
+$string['words:afterdone'] = 'after {$a->what} is done';
+$string['words:afterfinished'] = 'after {$a->what} is finished';
+$string['words:afterpassed'] = 'after {$a->what} is passed';
+$string['words:afterscore'] = 'after {$a->what} scores at least {$a->min}%';
+$string['words:anygroup'] = 'people in any group';
+$string['words:anyof'] = 'any of {$a}';
+$string['words:broken'] = 'a link to something that no longer exists';
+$string['words:closes'] = 'closes {$a}';
+$string['words:custom'] = 'a custom Moodle rule';
+$string['words:ends'] = 'ends {$a}';
+$string['words:hidden'] = '(hidden until it opens)';
+$string['words:inorder'] = 'activities in order';
+$string['words:missing'] = 'something deleted';
+$string['words:onlyfor'] = 'only for {$a}';
+$string['words:open'] = 'Open to everyone';
+$string['words:opens'] = 'opens {$a}';
+$string['words:previous'] = 'the previous activity';
+$string['words:relative'] = '{$a->date} ({$a->days} days after the course starts)';
+$string['words:starts'] = 'starts {$a}';
