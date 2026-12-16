@@ -25,11 +25,11 @@ Feature: A card opens in a modal and a click on empty space clears the selection
     When I click on "Remove Course 1" "button" in the ".lf-after" "css_element"
     And I click on "Done" "button" in the ".lf-sheet--card" "css_element"
     Then ".lf-sheet--card" "css_element" should not exist
-    And ".lf-canvas .lf-card--selected" "css_element" should exist
+    And "nav.lf-pane--list .lf-row--selected" "css_element" should exist
     When I drag on empty space in the map
-    Then ".lf-canvas .lf-card--selected" "css_element" should exist
+    Then "nav.lf-pane--list .lf-row--selected" "css_element" should exist
     When I click on empty space in the map
-    Then ".lf-canvas .lf-card--selected" "css_element" should not exist
+    Then "nav.lf-pane--list .lf-row--selected" "css_element" should not exist
     And I should see "1 unsaved edit"
     When I click on "Course 2" "button" in the "nav.lf-pane--list" "css_element"
     Then "//select[@aria-label='Add a step it waits for']/option[.='Course 1']" "xpath_element" should exist

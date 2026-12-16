@@ -15,6 +15,7 @@ test('on the path map a course card opens in a modal; the inspector keeps Path s
   const inspector = page.locator('.lf-pane--inspector');
   const card = page.locator('.lf-canvas .lf-card__body').nth(1);
   const name = (await card.locator('.lf-card__text').textContent()) ?? '';
+  const row = page.locator(`nav.lf-pane--list .lf-row[data-key="${await card.getAttribute('data-key')}"]`);
 
   await card.click();
   await expect(dialog(page)).toBeVisible();
@@ -46,13 +47,13 @@ test('on the path map a course card opens in a modal; the inspector keeps Path s
   await page.mouse.up();
   await expect(dialog(page)).toHaveCount(0);
 
-  await page.locator('nav.lf-pane--list .lf-row', { hasText: name }).click();
+  await row.click();
   await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Delete');
   await expect(dialog(page)).toHaveCount(0);
-  await expect(page.locator('nav.lf-pane--list .lf-row', { hasText: name })).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   await page.locator('.lf-notice button', { hasText: 'Undo' }).click();
-  await expect(page.locator('nav.lf-pane--list .lf-row', { hasText: name })).toHaveCount(1);
+  await expect(row).toHaveCount(1);
   await expect(inspector.locator('#lf-path-name')).toBeVisible();
 });
 
@@ -81,8 +82,7 @@ test('at 400x800 the modal is a full-screen sheet that scrolls inside', async ({
   await page.goto(`/local/flow/flow.php?id=${id}`);
   await page.locator('nav.lf-pane--list .lf-row').nth(1).click();
   await expect(dialog(page)).toBeVisible();
-  const box = (await dialog(page).boundingBox())!;
-  expect(Math.round(box.width)).toBe(400);
-  expect(Math.round(box.height)).toBe(800);
+  await expect.poll(async () => (await dialog(page).boundingBox())?.width).toBe(400);
+  expect((await dialog(page).boundingBox())?.height).toBe(800);
   expect(await dialog(page).locator('.lf-sheet__body').evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
 });

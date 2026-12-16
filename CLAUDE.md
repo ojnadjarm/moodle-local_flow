@@ -6,7 +6,8 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 - **Course flow** (`flow.php`, course tab "Path flow", `local/flow:edit`): step list, Svelte Flow canvas and inspector over a
   course's sections and activities, editable at once (no mode pick, T2679). The stored mode follows what is set
   (`model/mode.ts`): nothing = `free` (any order), any After / Opens / Closes / Only for / in order = `guided`, compiled to
-  core availability JSON; a one-line status says which. The right pane holds only the selected step; **Help** (top bar,
+  core availability JSON; a one-line status says which. The right pane always holds Course settings; a step's settings open in a **card modal**
+  (T2690, below); **Help** (top bar,
   `?`) is a modal with the shortcuts (sections in order, everything in order, weekly) and the how-to (T2680). Hand-made rules are kept and shown as "Custom Moodle rule"; broken links and drift are
   flagged; an activity nobody can finish links to its own settings. The tab sits before Settings so it never falls into More.
 - **Section links**: "after section X" = one activity-completion condition per activity in X with completion tracking
@@ -19,11 +20,14 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   (`path\path_cohort`: system context, idnumber `local_flow_path_<id>`, component `local_flow`, name = path name), keeps its
   members and name in step, and deletes it with the path (never a cohort it did not make); needs `moodle/cohort:manage` +
   `assign` at site level, else only **Pick a cohort** (cohorts of the path's context and its parents). The UI says "cohort", never "group of people" (T2688, `editor/test/wording.test.ts`).
-- **Path editor keys**: Del/Backspace takes the selected course out (Undo in the notice, Ctrl+Z), Esc and "← Path settings"
-  (list row and inspector top) go back to Path settings; "Edit this course's flow" and "Take out of the path" are buttons
-  at the top of the course inspector. **Click away** (T2687): a still click on empty map or step-list space, or Esc, deselects and
-  shows Path settings / Course settings (course order, "Course completion" link, Help; no Shortcuts in the pane); a pan, marquee,
-  zoom or inspector click does not; field edits commit on blur first. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
+- **Card modal** (T2690): a still click (or Enter) on a card or list row selects it and opens its settings in a centered
+  modal (`Sheet card`; kicker Course/Section/Activity, icon and name as title; full-screen under 600 px); the right pane
+  keeps Path settings / Course settings. Esc, backdrop, × or Done close it (Esc blurs the field first, so edits commit);
+  the card stays selected and gets focus back. A drag (> 4 px, `keys.moved`) never opens it.
+- **Path editor keys**: Del/Backspace takes the selected course out, also from inside its modal (Undo in the notice,
+  Ctrl+Z); "Edit this course's flow" and "Take out of the path" are buttons at the top of the course modal. **Click away**
+  (T2687): a still click on empty map or step-list space, Esc, or the "Path settings" / "Course settings" list row clears the
+  selection; a pan, marquee, zoom or inspector click does not. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
   criteria) or picked activities that have completion conditions; the others show greyed with a link to their settings.
 - **Next course lock** (path setting, default Hidden): Open = order only; Hidden = enrolled but suspended until the previous
   course is finished; Not enrolled = no enrolment until then. Both use one closed `enrol_self` instance per path and
@@ -45,13 +49,13 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 - Activity icons: `course\module_icon` exports core's `activity_icon` (url, purpose, classes) for targets and path
   activities; `ui/ActivityIcon.svelte` draws it in core's `activityiconcontainer` markup everywhere an activity shows.
 - Editor: `editor/` (Svelte 5 runes, @xyflow/svelte 2, dagre, Vite). `npm run build` = svelte-check + vite into `dist/`
-  (committed). Bundle 357.9 KB, 117.5 KB gz; css 7.2 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
+  (committed). Bundle 359.5 KB, 118.3 KB gz; css 7.3 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
 - Demo: `cli/fixture.php` (idempotent, own category `local_flow_demo`, 6 courses, 8 users, cohort "New starters"),
   `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies).
 
 ## Tests
-- PHPUnit 125 (`tests/`), Behat 17 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 56
-  (`editor/test/`), Playwright 2 journeys + 2 page checks (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
+- PHPUnit 125 (`tests/`), Behat 19 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 64
+  (`editor/test/`), Playwright 2 journeys + 2 page checks + 2 click-away + 3 modal (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).
 
