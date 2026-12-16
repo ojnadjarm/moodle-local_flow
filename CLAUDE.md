@@ -37,7 +37,7 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 - Activity icons: `course\module_icon` exports core's `activity_icon` (url, purpose, classes) for targets and path
   activities; `ui/ActivityIcon.svelte` draws it in core's `activityiconcontainer` markup everywhere an activity shows.
 - Editor: `editor/` (Svelte 5 runes, @xyflow/svelte 2, dagre, Vite). `npm run build` = svelte-check + vite into `dist/`
-  (committed). Bundle 350.1 KB, 115.4 KB gz; css 7.0 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
+  (committed). Bundle 350.1 KB, 115.5 KB gz; css 7.0 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
 - Demo: `cli/fixture.php` (idempotent, own category `local_flow_demo`, 6 courses, 8 users, cohort "New starters"),
   `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies).
 
@@ -49,7 +49,8 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 
 ## Gotchas
 - xyflow: rebuilt node objects must keep `measured`, or handles and edges vanish. A wide map opens at 0.75 from its left
-  edge, zoomed out to 0.6 at most so no card is cut at the right edge (`layout.startZoom`).
+  edge, zoomed out to 0.6 at most so no card is cut at the right edge (`layout.startZoom`). fitView padding takes
+  px strings: a bare number is pixels (`0.15` was 0 px and cut the outer cards).
 - Never name a Svelte variable `state` (clashes with `$state`).
 - moodlecheck rejects generic `@param` types (`array<int, bool>`): use `bool[]` or `array`.
 - Never write completion: no `COMPLETION_TRACKING_MANUAL`, no criteria (owner, T2677). Upgrade 2026121620 migrated old

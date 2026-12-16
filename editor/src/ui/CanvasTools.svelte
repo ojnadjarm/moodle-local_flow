@@ -10,7 +10,10 @@
   const MIN_READABLE = 0.75;
   let started = false;
 
-  const fit = (): void => { setTimeout(() => void fitView({ padding: 0.15, duration: 140 }), 30); };
+  // xyflow reads a bare number as pixels; the top clears the tools panel.
+  const PADDING = { top: '64px', right: '24px', bottom: '24px', left: '24px' } as const;
+
+  const fit = (): void => { setTimeout(() => void fitView({ padding: PADDING, duration: 140 }), 30); };
 
   /** Starts with the whole map when it reads well, else at a readable zoom from its left edge. */
   const start = (): void => {
@@ -20,7 +23,7 @@
     const box = getNodesBounds(nodes);
     const zoom = Math.min(1, (width() - 48) / box.width);
     if (zoom >= MIN_READABLE) {
-      void fitView({ padding: 0.15, maxZoom: 1 });
+      void fitView({ padding: PADDING, maxZoom: 1 });
     } else {
       const at = startZoom(nodes.map((n) => ({ x: n.position.x, width: n.measured?.width ?? 0 })), width(), MIN_READABLE);
       void setViewport({ x: 24 - box.x * at, y: 64 - box.y * at, zoom: at });
