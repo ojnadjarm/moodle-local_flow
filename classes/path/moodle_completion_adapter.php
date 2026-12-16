@@ -70,7 +70,10 @@ final class moodle_completion_adapter implements completion_port {
      * @return string[]
      */
     private function conditions(\completion_info $completion, \cm_info $cm, int $userid): array {
-        if ($cm->completion == COMPLETION_TRACKING_MANUAL) {
+        if ($cm->completion == COMPLETION_TRACKING_NONE) {
+            return [];
+        }
+        if ($cm->completion != COMPLETION_TRACKING_AUTOMATIC) {
             return [get_string('completion_manual:markdone', 'course')];
         }
         $details = (new \core_completion\cm_completion_details($completion, $cm, $userid))->get_details();
