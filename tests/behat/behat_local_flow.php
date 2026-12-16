@@ -104,6 +104,23 @@ class behat_local_flow extends behat_base {
     }
 
     /**
+     * Names a course's sections in order, from section 1.
+     *
+     * @Given /^the sections of "(?P<shortname>[^"]*)" are called "(?P<names>[^"]*)"$/
+     * @param string $shortname Course short name
+     * @param string $names Comma separated names
+     */
+    public function the_sections_are_called(string $shortname, string $names): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $courseid = $this->get_course_id($shortname);
+        foreach (array_map('trim', explode(',', $names)) as $i => $name) {
+            $section = get_fast_modinfo($courseid)->get_section_info($i + 1, MUST_EXIST);
+            course_update_section($courseid, $section, ['name' => $name]);
+        }
+    }
+
+    /**
      * Visits a URL, expects the permission error, then leaves the error page.
      *
      * @param moodle_url $url Page

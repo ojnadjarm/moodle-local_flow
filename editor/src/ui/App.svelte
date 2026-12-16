@@ -14,6 +14,7 @@
   import { pageName } from '../gateway/page';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
+  import { inferMode, orderState } from '../model/mode';
   import { quickStart, type QuickStart } from '../model/quickstarts';
   import { FlowStore } from '../model/store';
   import type { Flow, FoundCourse, Loaded, PlannedWrite } from '../model/types';
@@ -45,7 +46,9 @@
   const path = $derived(config.scope === 'path');
   const issues = $derived(loaded && flow ? validate(flow, loaded) : []);
   const list = $derived(loaded && flow ? rows(loaded, flow, issues, conflicts) : []);
-  const free = $derived(!path && flow?.mode === 'free');
+  const order = $derived(!path && flow ? orderState(flow) : 'order');
+  const fresh = $derived(!path && !readonly && order === 'none' && !!loaded && orderState(loaded.flow) === 'none');
+  const wanted = (f: Flow): Flow => ({ ...f, mode: inferMode(f) });
   const syncName = pageName();
 
   const start = (l: Loaded): void => {
@@ -95,12 +98,12 @@
 
   const review = (): Promise<void> => run(async () => {
     if (!flow) return '';
-    writes = await gateway.preview(config.scope, config.id, flow);
+    writes = await gateway.preview(config.scope, config.id, wanted(flow));
     conflicts = conflictKeys(writes, flow.scope);
     sheet = 'review';
     return '';
   });
-  const turningoff = $derived(!path && flow?.mode === 'free' && loaded?.flow.mode === 'guided');
+  const turningoff = $derived(!path && order === 'none' && loaded?.flow.mode === 'guided');
   const renamed = $derived(path && !!flow && flow.name !== loaded?.flow.name);
   const applicable = $derived(turningoff || renamed || (writes ?? []).some((w) => !w.conflict && !w.refused));
   const apply = async (): Promise<void> => {
@@ -108,9 +111,9 @@
     const count = writes.filter((w) => !w.conflict && !w.refused).length;
     const text = turningoff ? 'ui:turnoff' : count === 0 ? 'ui:renameonly' : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
     if (!(await confirm(t('ui:confirmtitle'), t(text, count), t('ui:apply')))) return;
-    const wanted = flow;
+    const sent = wanted(flow);
     await run(async () => {
-      const result = await gateway.apply(config.scope, config.id, wanted);
+      const result = await gateway.apply(config.scope, config.id, sent);
       sheet = '';
       await reload();
       const skipped = result.skipped.length ? ` ${t('ui:skippedn', result.skipped.join(', '))}` : '';
@@ -185,14 +188,6 @@
         <span class="lf-top__name">{flow.name}</span>
         {#if edits > 0}<span class="lf-top__dirty">{t(edits === 1 ? 'ui:dirtyone' : 'ui:dirty', edits)}</span>{/if}
       </div>
-      {#if !path}
-        <div class="lf-seg" role="radiogroup" aria-label={t('ui:mode')}>
-          {#each [['free', 'ui:flowfree'], ['guided', 'ui:flowguided']] as [mode, label] (mode)}
-            <button type="button" role="radio" aria-checked={flow.mode === mode} class="lf-seg__btn" disabled={readonly}
-              onclick={() => dispatch({ type: 'mode', mode: mode as Flow['mode'] })}>{t(label ?? '')}</button>
-          {/each}
-        </div>
-      {/if}
       <div class="lf-top__actions">
         <button type="button" class="lf-btn lf-maptoggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>{t(mapOpen ? 'ui:hidemap' : 'ui:showmap')}</button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:undo')} title={t('ui:undo')} disabled={!canUndo} onclick={undo}><Icon name="undo" /></button>
@@ -203,6 +198,7 @@
       </div>
     </header>
 
+    {#if !path}<p class="lf-modeline" data-order={order}>{t(`ui:order:${order}`)}</p>{/if}
     {#if notice}<p class="lf-notice" role="status">{notice}</p>{/if}
     <div class="lf-body">
       <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')}>
@@ -215,17 +211,15 @@
         {/if}
       </nav>
       <section class="lf-pane lf-pane--canvas" class:lf-pane--open={mapOpen}>
-        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} readonly={readonly || free} {dispatch} onselect={select} {announce} />
+        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} {readonly} {dispatch} onselect={select} {announce} />
       </section>
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
-        {#if free}
-          <p class="lf-note">{t('ui:freehelp')}</p>
-          {#if !readonly}<QuickStarts onpick={pickStart} />{/if}
-        {/if}
+        {#if fresh}<QuickStarts onpick={pickStart} />{/if}
         {#if path && selected === ''}
           <PathSettings {loaded} {flow} {readonly} {dispatch} />
         {:else}
-          <Inspector {loaded} {flow} {selected} {issues} {conflicts} readonly={readonly || free} {dispatch} onremove={path ? removeCourse : undefined} />
+          <Inspector {loaded} {flow} {selected} {issues} {conflicts} {readonly} {dispatch} wwwroot={config.wwwroot}
+            onremove={path ? removeCourse : undefined} />
         {/if}
       </aside>
     </div>

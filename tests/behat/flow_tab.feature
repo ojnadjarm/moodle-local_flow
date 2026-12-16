@@ -22,6 +22,14 @@ Feature: Editing teachers open the course's Path flow
     When I click on "Path flow" "link" in the ".secondary-navigation" "css_element"
     Then "[data-region='local-flow-editor']" "css_element" should exist
 
+  @javascript
+  Scenario: The course's flow opens ready to edit, with nothing to pick first
+    Given I am on the "C1" "Course" page logged in as "teacher1"
+    When I click on "Path flow" "link" in the ".secondary-navigation" "css_element"
+    Then I should see "No order set: students open activities in any order Moodle allows."
+    And I should not see "Guided" in the "[data-region='local-flow-editor']" "css_element"
+    And "//select[@aria-label='Add a step it waits for' and not(@disabled)]" "xpath_element" should exist
+
   Scenario: A student sees no tab
     When I am on the "C1" "Course" page logged in as "student1"
     Then I should not see "Path flow" in the ".secondary-navigation" "css_element"

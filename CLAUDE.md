@@ -4,9 +4,15 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 
 ## What it does
 - **Course flow** (`flow.php`, course tab "Path flow", `local/flow:edit`): step list, Svelte Flow canvas and inspector over a
-  course's sections and activities. Free = Moodle as it is; Guided = After / Opens / Closes / Only for gates compiled to core
-  availability JSON. Quick starts (sections in order, everything in order, weekly, blank). Hand-made rules are kept and shown
-  as "Custom Moodle rule"; broken links and drift are flagged; an activity nobody can finish links to its own settings.
+  course's sections and activities, editable at once (no mode pick, T2679). The stored mode follows what is set
+  (`model/mode.ts`): nothing = `free` (any order), any After / Opens / Closes / Only for / in order = `guided`, compiled to
+  core availability JSON; a one-line status says which. Optional shortcuts (sections in order, everything in order, weekly)
+  show only while nothing is set. Hand-made rules are kept and shown as "Custom Moodle rule"; broken links and drift are
+  flagged; an activity nobody can finish links to its own settings. The tab sits before Settings so it never falls into More.
+- **Section links**: "after section X" = one activity-completion condition per activity in X with completion tracking
+  (untracked ignored, none = no condition). Per link "Until then": greyed (`showc` true) or hidden (`showc` false). Apply
+  stores `sectionlinks` (the tracked cms written, show) in step settings: a later read drops leaves of cms that left the
+  section's tracked set, restores links to empty sections, and flags drift so the next apply follows the activities.
 - **Paths** (`paths.php`, `path.php`, category or site, `local/flow:managepaths`): a 4-screen wizard (name and shape, courses,
   finished when, who and when) or the editor; writes one cohort enrolment per course, the lock and course dates. Who is
   always a cohort. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
@@ -24,16 +30,16 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 
 ## Layout
 - PHP: `classes/` (availability compiler/reader/writer, planner + applier + writer registry, path reader/state, repositories,
-  external functions, output). Pages are thin shells; `amd/src/boot.js` loads `dist/editor.js` + `dist/editor.css`.
+  external functions, output). Paths list rows have an Edit button; the path inspector links each course's own flow. Pages are thin shells; `amd/src/boot.js` loads `dist/editor.js` + `dist/editor.css`.
 - Activity icons: `course\module_icon` exports core's `activity_icon` (url, purpose, classes) for targets and path
   activities; `ui/ActivityIcon.svelte` draws it in core's `activityiconcontainer` markup everywhere an activity shows.
 - Editor: `editor/` (Svelte 5 runes, @xyflow/svelte 2, dagre, Vite). `npm run build` = svelte-check + vite into `dist/`
-  (committed). Bundle 344.1 KB, 113.9 KB gz; css 6.8 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
+  (committed). Bundle 345.2 KB, 113.0 KB gz; css 6.9 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
 - Demo: `cli/fixture.php` (idempotent, own category `local_flow_demo`, 6 courses, 8 users, cohort "New starters"),
   `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies).
 
 ## Tests
-- PHPUnit 117 (`tests/`), Behat 7 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 38
+- PHPUnit 119 (`tests/`), Behat 11 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 42
   (`editor/test/`), Playwright 2 journeys + 2 page checks (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).

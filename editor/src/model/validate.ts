@@ -19,7 +19,7 @@ export interface Facts {
   courses?: CourseInfo[];
 }
 
-/** Problems that block Review: a loop, an end before its start, a step that waits on what has no completion conditions. */
+/** Problems that block Review: a loop, an end before its start, a step that waits on an activity with no completion conditions. */
 export const validate = (flow: Flow, facts: Facts = {}): Issue[] => {
   const issues: Issue[] = cycleKeys(flow).map((key) => ({ key, rule: 'cycle' as const }));
   const targets = new Map((facts.targets ?? []).map((t) => [t.key, t]));
@@ -33,12 +33,8 @@ export const validate = (flow: Flow, facts: Facts = {}): Issue[] => {
       for (const gate of gatesOf(step, 'after')) {
         for (const source of gate.sources ?? []) {
           const target = targets.get(sourceKey(source));
-          if (!target) continue;
-          const cms = target.kind === 'section'
-            ? (facts.targets ?? []).filter((t) => t.kind === 'cm' && t.sectionid === target.id)
-            : [target];
-          const tracked = cms.some((t) => t.tracked) || (target.kind === 'cm' && gate.mode === 'score');
-          if (!tracked) issues.push({ key, rule: 'nottracked', about: target.name, url: cms[0]?.url });
+          if (!target || target.kind === 'section') continue;
+          if (!target.tracked && gate.mode !== 'score') issues.push({ key, rule: 'nottracked', about: target.name, url: target.url });
         }
       }
     } else {

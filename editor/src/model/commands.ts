@@ -6,7 +6,6 @@ export type DateType = 'opens' | 'closes' | 'starts' | 'ends';
 
 /** Every edit the editor can make; each is undoable. */
 export type Command =
-  | { type: 'mode'; mode: Flow['mode'] }
   | { type: 'name'; name: string }
   | { type: 'cohort'; cohortid: number }
   | { type: 'settings'; settings: Record<string, unknown> }
@@ -44,8 +43,6 @@ const defaultMode = (flow: Flow): GateMode => (flow.scope === 'path' ? 'finished
 /** The flow after one command; pure, the input is never changed. */
 export const applyCommand = (flow: Flow, cmd: Command): Flow => {
   switch (cmd.type) {
-    case 'mode':
-      return { ...flow, mode: cmd.mode };
     case 'name':
       return { ...flow, name: cmd.name };
     case 'cohort':

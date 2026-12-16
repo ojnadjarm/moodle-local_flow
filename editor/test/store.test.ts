@@ -63,13 +63,12 @@ describe('validate', () => {
       url: 'https://moodle.test/course/modedit.php?update=21' }]);
   });
 
-  it('points a section without completion at its first activity, and offers no fix of its own', () => {
+  it('lets a section with no tracked activity hold nothing back, and offers no fix of its own', () => {
     const loaded = courseFlow();
     loaded.targets = loaded.targets!.map((t) => (t.kind === 'cm' && t.sectionid === 1 ? { ...t, tracked: false } : t));
     const store = new FlowStore(loaded.flow);
     store.dispatch({ type: 'connect', from: 'section:1', to: 'section:2' });
-    expect(validate(store.flow, loaded)).toEqual([{ key: 'section:2', rule: 'nottracked', about: 'Welcome',
-      url: 'https://moodle.test/course/modedit.php?update=11' }]);
+    expect(validate(store.flow, loaded)).toEqual([]);
     expect(store.flow.steps.every((s) => s.settings['track'] === undefined)).toBe(true);
   });
 

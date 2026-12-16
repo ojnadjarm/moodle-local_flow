@@ -15,6 +15,13 @@
   const key = $derived(stepKey(step));
   const after = $derived(step.gates.map((g, i) => ({ g, i })).filter(({ g }) => g.type === 'after'));
   const used = $derived(new Set(after.flatMap(({ g }) => (g.sources ?? []).map(sourceKey))));
+  const emptySection = (g: Gate): string => {
+    const source = g.sources?.length === 1 && g.sources[0]?.kind === 'section' ? g.sources[0] : undefined;
+    if (!source || loaded.targets?.some((x) => x.kind === 'cm' && x.sectionid === source.id && x.tracked)) return '';
+    return nameOf(loaded, sourceKey(source));
+  };
+  const setShow = (index: number, show: boolean): void =>
+    dispatch({ type: 'gates', key, gates: step.gates.map((g, i) => (i === index ? { ...g, show } : g)) });
   const graded = (g: Gate): boolean => (g.sources ?? []).every((s) => loaded.targets?.find((x) => x.key === sourceKey(s))?.graded);
 
   const setMode = (index: number, mode: GateMode, min?: number): void => {
@@ -60,6 +67,15 @@
             <input class="lf-num" type="number" min="0" max="100" aria-label="%" value={g.min} disabled={readonly}
               onchange={(e) => setMode(i, 'score', Number(e.currentTarget.value))} />%
           {/if}
+        </span>
+        {#if emptySection(g)}<p class="lf-help lf-gate__note">{t('ui:sectionempty', emptySection(g))}</p>{/if}
+        <span class="lf-gate__show">
+          <label for="lf-show-{key.replace(':', '-')}-{i}">{t('ui:whilelocked')}</label>
+          <select id="lf-show-{key.replace(':', '-')}-{i}" disabled={readonly} value={g.show ? 'show' : 'hide'}
+            onchange={(e) => setShow(i, e.currentTarget.value === 'show')}>
+            <option value="show">{t('ui:whilelocked:show')}</option>
+            <option value="hide">{t('ui:whilelocked:hide')}</option>
+          </select>
         </span>
       {/if}
     </div>

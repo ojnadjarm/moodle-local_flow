@@ -13,9 +13,9 @@
   import { finishedRule, type FinishedRule } from '../model/finished';
   import { t } from '../strings';
 
-  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove }: {
+  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove, wwwroot = '' }: {
     loaded: Loaded; flow: Flow; selected: string; issues: Issue[]; conflicts: Set<string>; readonly: boolean; dispatch: (c: Command) => void;
-    onremove?: (key: string) => void;
+    onremove?: (key: string) => void; wwwroot?: string;
   } = $props();
 
   const step = $derived(stepOf(flow, selected));
@@ -43,7 +43,10 @@
         {#if iconOf(loaded, selected)}<ActivityIcon icon={iconOf(loaded, selected)} />{/if}{nameOf(loaded, selected)}
       </h2>
       <Chip status={status.status} words={status.words} />
-      {#if course}<p class="lf-help">{health(course)}</p>{/if}
+      {#if course}
+        <p class="lf-help">{health(course)}</p>
+        <a class="lf-btn lf-btn--quiet lf-courseflow" href="{wwwroot}/local/flow/flow.php?id={course.id}">{t('ui:editcourseflow')}</a>
+      {/if}
       {#if target && target.kind === 'cm' && !target.tracked}
         <p class="lf-help">{t('ui:nottracked')}{#if target.url}&nbsp;<a href={target.url} target="_blank" rel="noopener">{t('ui:setcompletion')}</a>{/if}</p>
       {/if}

@@ -12,8 +12,8 @@ describe('course quick starts', () => {
   loaded.targets[0]!.number = 0;
   loaded.flow.steps = [{ ...loaded.flow.steps[0]!, kind: 'section', instanceid: 9 }, ...loaded.flow.steps];
 
-  it('offers four starts', () => {
-    expect(QUICK_STARTS).toEqual(['sections', 'everything', 'weekly', 'blank']);
+  it('offers three shortcuts; doing nothing is already any order', () => {
+    expect(QUICK_STARTS).toEqual(['sections', 'everything', 'weekly']);
   });
 
   it('chains sections after the first, leaving the general section open', () => {
@@ -38,11 +38,5 @@ describe('course quick starts', () => {
     expect(gatesOf(stepOf(flow, 'section:1')!, 'opens')[0]?.time).toBe(loaded.coursestart);
     expect(gatesOf(stepOf(flow, 'section:2')!, 'opens')[0]?.time).toBe((loaded.coursestart ?? 0) + WEEK);
     expect(gatesOf(stepOf(flow, 'section:9')!, 'opens')).toEqual([]);
-  });
-
-  it('starts blank as guided with nothing set', () => {
-    const flow = quickStart('blank', loaded);
-    expect(flow.mode).toBe('guided');
-    expect(flow.steps.every((s) => s.gates.length === 0)).toBe(true);
   });
 });

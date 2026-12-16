@@ -48,7 +48,7 @@ class hook_callbacks {
     }
 
     /**
-     * Adds the "Path flow" course tab for users who may edit the course's flow.
+     * Adds the "Path flow" course tab, before Settings, for users who may edit the course's flow.
      *
      * @param \core\hook\navigation\secondary_extend $hook Hook
      */
@@ -61,12 +61,14 @@ class hook_callbacks {
         if (!has_capability('local/flow:edit', \context_course::instance($course->id))) {
             return;
         }
-        $hook->get_secondaryview()->add(
+        $node = \navigation_node::create(
             get_string('pluginname', 'local_flow'),
             new \moodle_url('/local/flow/flow.php', ['id' => $course->id]),
             \navigation_node::TYPE_CUSTOM,
             null,
             'local_flow'
         );
+        // Right after the course tab, so it never falls into "More".
+        $hook->get_secondaryview()->add_node($node, 'editsettings');
     }
 }

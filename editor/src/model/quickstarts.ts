@@ -1,7 +1,7 @@
 import { applyCommand } from './commands';
 import type { Flow, Loaded } from './types';
 
-export const QUICK_STARTS = ['sections', 'everything', 'weekly', 'blank'] as const;
+export const QUICK_STARTS = ['sections', 'everything', 'weekly'] as const;
 export type QuickStart = (typeof QUICK_STARTS)[number];
 
 const WEEK = 7 * 86400;
