@@ -37,12 +37,13 @@ The courses start in the states a real site has:
 2. The step list shows what Moodle has now: the hand-made rule on "Deep dive" is kept as it is, "Team photos" links to
    **Set completion** in its own settings (Path flow never changes it), "Wrap-up notes" says what is broken.
 3. The editor is ready at once: the line under the header reads "No order set". Pick **Check-in**, add **Start here** under
-   "After" (or pick a shortcut). The line turns to "Order set". "Until then" chooses greyed (default) or hidden.
+   "After" (or pick a shortcut under **Help**, `?`). The line turns to "Order set". "Until then" chooses greyed (default) or hidden.
    On the canvas, drag from one card to another to link them, or press `C` on a card and `Enter` on another.
    A section link waits for every activity in that section with completion tracking; one with none holds nothing back.
-4. **Review changes** lists every change in Moodle words, Now and After Apply. **Apply** writes them.
+4. **Save** (top bar, or Ctrl+S) writes the edits after one confirm; it is greyed, with the reason as a tooltip, when
+   nothing is unsaved or something needs fixing. **See what changes** lists every change in Moodle words first.
 5. Log in as `lf_learner1` in another browser: the course page shows the restrictions core shows.
-6. Back as the teacher, **Undo last apply** puts every restriction back exactly as it was.
+6. Back as the teacher, **Undo last save** puts every restriction back exactly as it was.
 
 ## 3. A path of courses (manager, 5 minutes)
 
@@ -55,7 +56,8 @@ The courses start in the states a real site has:
      others are greyed with a **Set completion** link. Path flow never changes completion settings;
    - **Who**: "New starters"; **Next course**: Open, **Hidden until the previous course is finished** (default) or
      **Not enrolled until the previous course is finished**, with a preview of what a learner sees; dates are optional.
-3. **Review changes** shows, course by course, the enrolment of "New starters" and the lock. **Apply**.
+3. **Save** writes the path after one confirm; **See what changes** shows, course by course, the enrolment of
+   "New starters" and the lock first.
 4. The editor opens on the path: courses in order, each "After" the previous one.
 
 ## 4. What learners see (learner, 3 minutes)

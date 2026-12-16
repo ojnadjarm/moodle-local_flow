@@ -222,6 +222,16 @@
 .lf-quick__item:hover { border-color: var(--lf-accent); background: var(--lf-accent-soft); }
 .lf-quick__item:focus-visible { outline: 2px solid var(--lf-accent); outline-offset: 1px; }
 .lf-quick__name { font-weight: 600; }
+.lf-sheet .lf-quick { margin: 0 0 8px; }
+.lf-helpsheet { margin-top: 20px; }
+.lf-helpsheet__note { margin: 0; }
+.lf-helpsheet__list { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.lf-linkbtn {
+  margin-left: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--lf-accent-strong); text-decoration: underline; cursor: pointer;
+}
+.lf-linkbtn:focus-visible { outline: 2px solid var(--lf-accent); outline-offset: 1px; }
+.lf-top__saved { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--lf-accent-strong); white-space: nowrap; }
+.lf-savewrap { display: inline-flex; }
 .lf-wizard { display: flex; flex-direction: column; min-height: 560px; }
 .lf-steps { display: flex; gap: 4px; margin: 0; padding: 12px 16px; list-style: none; border-bottom: 1px solid var(--lf-line); overflow-x: auto; }
 .lf-steps__item { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; color: var(--lf-muted); white-space: nowrap; font-size: 13px; }
@@ -235,6 +245,7 @@
 .lf-wizard__title { margin: 0; font-size: 20px; font-weight: 600; }
 .lf-wizard__title:focus { outline: none; }
 .lf-wizard__foot { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--lf-line); }
+.lf-wizard__foot .lf-btn--quiet { margin-left: auto; }
 .lf-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 .lf-choice {
   display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--lf-line); border-radius: 8px; cursor: pointer;

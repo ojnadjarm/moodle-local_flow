@@ -1,5 +1,6 @@
 <script lang="ts">
   import Canvas from './Canvas.svelte';
+  import Help from './Help.svelte';
   import HistoryList from './HistoryList.svelte';
   import ReviewList from './ReviewList.svelte';
   import Sheet from './Sheet.svelte';
@@ -7,7 +8,6 @@
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
   import PathSettings from './PathSettings.svelte';
-  import QuickStarts from './QuickStarts.svelte';
   import StepList from './StepList.svelte';
   import Wizard from './Wizard.svelte';
   import { moodleConfirm, type Confirm } from '../gateway/confirm';
@@ -16,6 +16,7 @@
   import type { Command } from '../model/commands';
   import { inferMode, orderState } from '../model/mode';
   import { quickStart, type QuickStart } from '../model/quickstarts';
+  import { saveState } from '../model/save';
   import { FlowStore } from '../model/store';
   import type { Flow, FoundCourse, Loaded, PlannedWrite } from '../model/types';
   import { stepKey } from '../model/types';
@@ -37,10 +38,11 @@
   let mapOpen = $state(false);
   let conflicts = $state<Set<string>>(new Set());
   let writes = $state<PlannedWrite[] | null>(null);
-  let sheet = $state<'' | 'review' | 'history'>('');
+  let sheet = $state<'' | 'review' | 'history' | 'help'>('');
   let busy = $state(false);
   let notice = $state('');
   let wizard = $state(false);
+  let saved = $state(false);
 
   const readonly = $derived(config.readonly || (loaded?.readonly ?? false));
   const path = $derived(config.scope === 'path');
@@ -76,6 +78,7 @@
     if (readonly || !store) return;
     store.dispatch(cmd);
     edits = store.dirty ? edits + 1 : 0;
+    saved = false;
   };
   const undo = (): void => { store?.undo(); edits = store?.dirty ? Math.max(1, edits - 1) : 0; };
   const redo = (): void => { store?.redo(); edits = store?.dirty ? edits + 1 : 0; };
@@ -96,30 +99,51 @@
   };
   const reload = async (): Promise<void> => start(await gateway.load(config.scope, config.id));
 
-  const review = (): Promise<void> => run(async () => {
-    if (!flow) return '';
+  const plan = async (): Promise<void> => {
+    if (!flow) return;
     writes = await gateway.preview(config.scope, config.id, wanted(flow));
     conflicts = conflictKeys(writes, flow.scope);
+  };
+  const review = (): Promise<void> => run(async () => {
+    await plan();
     sheet = 'review';
     return '';
   });
   const turningoff = $derived(!path && order === 'none' && loaded?.flow.mode === 'guided');
   const renamed = $derived(path && !!flow && flow.name !== loaded?.flow.name);
   const applicable = $derived(turningoff || renamed || (writes ?? []).some((w) => !w.conflict && !w.refused));
+  const pending = $derived(edits > 0 || turningoff || (!!flow && flow.steps.some((s) => s.needsupdate)));
+  const saving = $derived(saveState({ pending, issues: issues.length, busy, readonly }));
   const apply = async (): Promise<void> => {
     if (!flow || !writes) return;
     const count = writes.filter((w) => !w.conflict && !w.refused).length;
     const text = turningoff ? 'ui:turnoff' : count === 0 ? 'ui:renameonly' : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
-    if (!(await confirm(t('ui:confirmtitle'), t(text, count), t('ui:apply')))) return;
+    const lose = writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0);
+    if (!(await confirm(t('ui:confirmtitle'), t(text, count) + (lose ? ` ${t('ui:lose', lose)}.` : ''), t('ui:apply')))) return;
     const sent = wanted(flow);
     await run(async () => {
       const result = await gateway.apply(config.scope, config.id, sent);
       sheet = '';
       await reload();
+      saved = true;
       const skipped = result.skipped.length ? ` ${t('ui:skippedn', result.skipped.join(', '))}` : '';
       if (!result.applied.length && count === 0) return t('ui:renamed') + skipped;
       return t(result.applied.length === 1 ? 'ui:appliedone' : 'ui:applied', result.applied.length) + skipped;
     });
+  };
+  let inflight = false;
+  const save = async (): Promise<void> => {
+    if (!saving.enabled || inflight) return;
+    inflight = true;
+    try {
+      let planned = false;
+      await run(async () => { await plan(); planned = true; return ''; });
+      if (!planned) return;
+      if (applicable) await apply();
+      else { notice = t('ui:nochanges'); announce(notice); }
+    } finally {
+      inflight = false;
+    }
   };
   const undoLast = async (): Promise<void> => {
     if (!(await confirm(t('ui:undolast'), t('ui:undoconfirm'), t('ui:undolast')))) return;
@@ -144,6 +168,7 @@
   const pickStart = (start: QuickStart): void => {
     if (!loaded || !flow) return;
     dispatch({ type: 'replace', flow: quickStart(start, { ...loaded, flow }) });
+    sheet = '';
     announce(t(`ui:qs:${start}`));
   };
 
@@ -172,8 +197,25 @@
     if (e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     if (e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
   };
+  const onwindowkey = (e: KeyboardEvent): void => {
+    if (!loaded || (wizard && path)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+    const target = e.target as HTMLElement;
+    if (e.key === '?' && !sheet && !['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) && !target.isContentEditable) {
+      e.preventDefault();
+      sheet = 'help';
+    }
+  };
+
+  $effect(() => {
+    if (edits === 0 || readonly) return;
+    const warn = (e: BeforeUnloadEvent): void => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  });
 </script>
 
+<svelte:window onkeydown={onwindowkey} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="lf-app" class:lf-app--path={path} {onkeydown}>
   {#if error}
@@ -186,19 +228,30 @@
     <header class="lf-top">
       <div class="lf-top__title">
         <span class="lf-top__name">{flow.name}</span>
-        {#if edits > 0}<span class="lf-top__dirty">{t(edits === 1 ? 'ui:dirtyone' : 'ui:dirty', edits)}</span>{/if}
+        {#if edits > 0}<span class="lf-top__dirty">{t(edits === 1 ? 'ui:dirtyone' : 'ui:dirty', edits)}</span>
+        {:else if saved}<span class="lf-top__saved"><Icon name="check" />{t('ui:saved')}</span>{/if}
       </div>
       <div class="lf-top__actions">
+        <button type="button" class="lf-btn lf-btn--quiet" aria-haspopup="dialog" title={t('ui:help:key')} onclick={() => (sheet = 'help')}><Icon name="help" />{t('ui:help')}</button>
         <button type="button" class="lf-btn lf-maptoggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>{t(mapOpen ? 'ui:hidemap' : 'ui:showmap')}</button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:undo')} title={t('ui:undo')} disabled={!canUndo} onclick={undo}><Icon name="undo" /></button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:redo')} title={t('ui:redo')} disabled={!canRedo} onclick={redo}><Icon name="redo" /></button>
         <button type="button" class="lf-btn lf-btn--quiet" disabled={busy || readonly || !loaded.canundo || edits > 0} onclick={undoLast}>{t('ui:undolast')}</button>
         <button type="button" class="lf-btn lf-btn--quiet" onclick={() => (sheet = 'history')}>{t('ui:history')}</button>
-        <button type="button" class="lf-btn lf-btn--primary" disabled={busy || readonly || issues.length > 0} onclick={review}>{t('ui:review')}</button>
+        <button type="button" class="lf-btn lf-btn--quiet" disabled={busy || readonly || issues.length > 0} onclick={review}>{t('ui:review')}</button>
+        <span class="lf-savewrap" title={saving.reason ? t(saving.reason) : undefined}>
+          <button type="button" class="lf-btn lf-btn--primary lf-save" disabled={!saving.enabled} title={saving.enabled ? t('ui:save:key') : undefined}
+            aria-describedby={saving.reason ? 'lf-save-why' : undefined} onclick={save}>{t('ui:apply')}</button>
+        </span>
+        {#if saving.reason}<span class="lf-sr" id="lf-save-why">{t(saving.reason)}</span>{/if}
       </div>
     </header>
 
-    {#if !path}<p class="lf-modeline" data-order={order}>{t(`ui:order:${order}`)}</p>{/if}
+    {#if !path}
+      <p class="lf-modeline" data-order={order}>{t(`ui:order:${order}`)}
+        {#if fresh}<button type="button" class="lf-linkbtn" onclick={() => (sheet = 'help')}>{t('ui:help:hint')}</button>{/if}
+      </p>
+    {/if}
     {#if notice}<p class="lf-notice" role="status">{notice}</p>{/if}
     <div class="lf-body">
       <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')}>
@@ -214,7 +267,6 @@
         <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} {readonly} {dispatch} onselect={select} {announce} />
       </section>
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
-        {#if fresh}<QuickStarts onpick={pickStart} />{/if}
         {#if path && selected === ''}
           <PathSettings {loaded} {flow} {readonly} {dispatch} />
         {:else}
@@ -234,6 +286,10 @@
     {:else if sheet === 'history'}
       <Sheet title={t('ui:history')} onclose={() => (sheet = '')}>
         <HistoryList history={loaded.history} />
+      </Sheet>
+    {:else if sheet === 'help'}
+      <Sheet title={t('ui:help')} onclose={() => (sheet = '')}>
+        <Help {path} {readonly} {fresh} onpick={pickStart} />
       </Sheet>
     {/if}
     <p class="lf-sr" aria-live="polite">{live}</p>

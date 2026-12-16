@@ -28,17 +28,15 @@ test('a new path shows its saved name in the breadcrumb and title without a relo
   await page.fill('#lf-course-search', 'Onboarding 4');
   await page.locator('.lf-result').first().click();
   for (let i = 0; i < 3; i++) await next.click();
-  await page.locator('.lf-sheet__foot .lf-btn--primary').click();
   await confirmModal(page);
-  await expect(page.locator('.lf-notice')).toContainText('Applied');
+  await expect(page.locator('.lf-notice')).toContainText('Saved');
   const crumb = page.locator('.breadcrumb-item').last();
   await expect(crumb).toHaveText('Team path');
   await expect(page).toHaveTitle(/Team path/);
 
   await page.locator('#lf-path-name').fill('Team path renamed');
   await page.locator('#lf-path-name').blur();
-  await page.locator('.lf-top .lf-btn--primary').click();
-  await page.locator('.lf-sheet__foot .lf-btn--primary').click();
+  await page.locator('.lf-top .lf-save').click();
   await confirmModal(page);
   await expect(page.locator('.lf-notice')).toContainText('Name saved');
   await expect(crumb).toHaveText('Team path renamed');

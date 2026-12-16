@@ -25,6 +25,7 @@
   let writes = $state<PlannedWrite[] | null>(null);
   let busy = $state(false);
   let failure = $state('');
+  let lose = 0;
   let dragged = 0;
   let heading = $state<HTMLHeadingElement>();
   const screen = $derived(SCREENS[at] ?? 'shape');
@@ -40,25 +41,35 @@
     }
     tried = false;
     if (to >= SCREENS.length) {
-      await review();
+      if (await review(false)) await apply();
       return;
     }
     at = to;
     queueMicrotask(() => heading?.focus());
   };
-  const review = async (): Promise<void> => {
+  const review = async (show = true): Promise<boolean> => {
     busy = true;
     failure = '';
     try {
-      writes = await gateway.preview('path', id, flow);
+      const planned = await gateway.preview('path', id, flow);
+      if (show) writes = planned;
+      else lose = planned.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0);
+      return true;
     } catch (e) {
       failure = (e as Error).message;
+      return false;
     } finally {
       busy = false;
     }
   };
+  const peek = (): void => {
+    tried = blockers(wz, screen).length > 0;
+    if (!tried) review();
+  };
   const apply = async (): Promise<void> => {
-    if (!(await confirm(t('ui:confirmtitle'), t('ui:wz:confirm', wz.courses.length), t('ui:apply')))) return;
+    const losing = writes ? writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0) : lose;
+    const question = t('ui:wz:confirm', wz.courses.length) + (losing ? ` ${t('ui:lose', losing)}.` : '');
+    if (!(await confirm(t('ui:confirmtitle'), question, t('ui:apply')))) return;
     busy = true;
     try {
       const result = await gateway.apply('path', id, flow);
@@ -70,6 +81,12 @@
       busy = false;
     }
   };
+  $effect(() => {
+    if (!wz.courses.length) return;
+    const warn = (e: BeforeUnloadEvent): void => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  });
   const setDate = (courseid: number, which: 'starts' | 'ends', time: number | null): void => {
     const now = { ...(wz.dates[courseid] ?? {}) };
     if (time === null) delete now[which];
@@ -180,8 +197,11 @@
 
   <footer class="lf-wizard__foot">
     <button type="button" class="lf-btn" disabled={at === 0 || busy} onclick={() => go(at - 1)}>{t('ui:wz:back')}</button>
+    {#if at === SCREENS.length - 1}
+      <button type="button" class="lf-btn lf-btn--quiet" disabled={busy} onclick={peek}>{t('ui:review')}</button>
+    {/if}
     <button type="button" class="lf-btn lf-btn--primary" disabled={busy} onclick={() => go(at + 1)}>
-      {t(at === SCREENS.length - 1 ? 'ui:review' : 'ui:wz:next')}
+      {t(at === SCREENS.length - 1 ? 'ui:apply' : 'ui:wz:next')}
     </button>
   </footer>
 </div>

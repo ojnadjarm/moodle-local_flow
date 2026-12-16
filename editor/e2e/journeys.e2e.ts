@@ -5,12 +5,11 @@ test('a teacher puts sections in order, the learner sees the lock, undo opens it
   let page = await logIn(browser, 'lf_teacher');
   const id = await courseId(page, 'LF-WELCOME');
   await page.goto(`/local/flow/flow.php?id=${id}`);
+  await page.locator('.lf-top button:has-text("Help")').click();
   await page.locator('.lf-quick__item[data-start="sections"]').click();
-  await page.locator('.lf-top .lf-btn--primary').click();
-  await expect(page.locator('.lf-change').first()).toBeVisible();
-  await page.locator('.lf-sheet__foot .lf-btn--primary').click();
+  await page.locator('.lf-top .lf-save').click();
   await confirmModal(page);
-  await expect(page.locator('.lf-notice')).toContainText('Applied');
+  await expect(page.locator('.lf-notice')).toContainText('Saved');
 
   page = await logIn(browser, 'lf_learner1');
   await page.goto(`/course/view.php?id=${id}`);
@@ -18,7 +17,7 @@ test('a teacher puts sections in order, the learner sees the lock, undo opens it
 
   page = await logIn(browser, 'lf_teacher');
   await page.goto(`/local/flow/flow.php?id=${id}`);
-  await page.locator('.lf-top button:has-text("Undo last apply")').click();
+  await page.locator('.lf-top button:has-text("Undo last save")').click();
   await confirmModal(page);
   await expect(page.locator('.lf-notice')).toContainText('undone');
 
@@ -48,10 +47,8 @@ test('a manager builds a 3-course path, the learner finishes course 1 and course
   await next.click();
   await expect(page.locator('#lf-wz-who option:checked')).toHaveText('New starters');
   await next.click();
-  await expect(page.locator('.lf-change').first()).toBeVisible();
-  await page.locator('.lf-sheet__foot .lf-btn--primary').click();
   await confirmModal(page);
-  await expect(page.locator('.lf-notice')).toContainText('Applied');
+  await expect(page.locator('.lf-notice')).toContainText('Saved');
 
   page = await logIn(browser, 'lf_learner2');
   await page.goto(`/course/view.php?id=${first}`);

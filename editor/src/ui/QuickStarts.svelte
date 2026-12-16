@@ -6,7 +6,7 @@
 </script>
 
 <section class="lf-quick" aria-labelledby="lf-quick-title">
-  <h2 class="lf-kicker" id="lf-quick-title">{t('ui:quickstarts')}</h2>
+  <h3 class="lf-kicker" id="lf-quick-title">{t('ui:quickstarts')}</h3>
   <p class="lf-help lf-quick__help">{t('ui:quickstartshelp')}</p>
   <ul class="lf-quick__list">
     {#each QUICK_STARTS as start (start)}
