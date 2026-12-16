@@ -64,6 +64,7 @@
                                         <span class="badge {{chipclass}}">{{chip}}</span>
                                     </div>
                                     {{#reason}}<div class="small text-muted">{{reason}}</div>{{/reason}}
+                                    {{^locked}}
                                     <div class="d-flex align-items-center gap-2 mt-2">
                                         <div class="progress flex-grow-1" style="height: .375rem; max-width: 20rem" role="progressbar"
                                                 aria-label="{{#str}}mypaths:courseprogress, local_flow, {{progress}}{{/str}}"
@@ -72,6 +73,7 @@
                                         </div>
                                         <span class="small text-muted text-nowrap">{{#str}}mypaths:courseprogress, local_flow, {{progress}}{{/str}}</span>
                                     </div>
+                                    {{/locked}}
                                 </div>
                             </div>
                             {{#upnext}}
