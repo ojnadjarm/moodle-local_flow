@@ -58,6 +58,15 @@ export interface Flow {
   suggested: Edge[];
 }
 
+/** The icon core draws for an activity: image, purpose colour, classes. */
+export interface ModIcon {
+  url: string;
+  purpose: string;
+  iconclass: string;
+  branded: boolean;
+  title: string;
+}
+
 export interface Target {
   key: string;
   kind: 'section' | 'cm';
@@ -66,6 +75,7 @@ export interface Target {
   sectionid: number;
   number: number;
   modname: string;
+  icon: ModIcon | null;
   visible: boolean;
   tracked: boolean;
   graded: boolean;
@@ -76,6 +86,7 @@ export interface Activity {
   id: number;
   name: string;
   modname: string;
+  icon: ModIcon;
   tracked: boolean;
 }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Handle, Position, type NodeProps } from '@xyflow/svelte';
   import Chip from './Chip.svelte';
-  import Icon from './Icon.svelte';
+  import ActivityIcon from './ActivityIcon.svelte';
   import type { CardData } from './viewmodel';
 
   let { id, data }: NodeProps & { data: CardData } = $props();
@@ -13,7 +13,7 @@
   <Handle type="target" position={Position.Left} isConnectable={!data.readonly} />
   <button type="button" class="lf-card__body" data-key={id} aria-describedby="lf-card-help" aria-current={data.selected ? 'true' : undefined}
     onclick={() => data.onselect(id)} onkeydown={(e) => data.onkey(e, id)}>
-    <span class="lf-card__name"><Icon name={data.row.kind} /><span class="lf-card__text">{data.row.name}</span></span>
+    <span class="lf-card__name"><ActivityIcon icon={data.row.icon} fallback={data.row.kind} /><span class="lf-card__text">{data.row.name}</span></span>
     {#if data.row.status !== 'open'}
       <Chip status={data.row.status} words={data.row.words} />
     {:else if data.row.note}

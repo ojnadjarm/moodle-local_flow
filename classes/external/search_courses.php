@@ -29,6 +29,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_flow\course\module_icon;
 use local_flow\service\path_service;
 
 /**
@@ -86,6 +87,7 @@ class search_courses extends external_api {
                 'id' => new external_value(PARAM_INT, 'Course module id'),
                 'name' => new external_value(PARAM_TEXT, 'Name'),
                 'modname' => new external_value(PARAM_PLUGIN, 'Module'),
+                'icon' => module_icon::structure(),
                 'tracked' => new external_value(PARAM_BOOL, 'Learners can mark it done'),
             ])),
         ]));

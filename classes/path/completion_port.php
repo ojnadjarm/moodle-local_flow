@@ -40,7 +40,7 @@ interface completion_port {
      * Activities that can count, in course order.
      *
      * @param int $courseid Course id
-     * @return array[] Each: id, name, modname, tracked
+     * @return array[] Each: id, name, modname, icon, tracked
      */
     public function activities(int $courseid): array;
 

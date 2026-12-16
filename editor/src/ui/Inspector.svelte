@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ActivityIcon from './ActivityIcon.svelte';
   import AfterField from './AfterField.svelte';
   import Chip from './Chip.svelte';
   import DateField from './DateField.svelte';
@@ -7,7 +8,7 @@
   import { stepKey } from '../model/types';
   import { gatesOf, stepOf } from '../model/graph';
   import type { Issue } from '../model/validate';
-  import { defaultPick, describe, finishedRule, groupName, health, nameOf, sourceChoices } from './viewmodel';
+  import { defaultPick, describe, finishedRule, groupName, health, iconOf, nameOf, sourceChoices } from './viewmodel';
   import { t } from '../strings';
 
   let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove }: {
@@ -42,7 +43,9 @@
   <div class="lf-inspector">
     <header class="lf-inspector__head">
       <p class="lf-kicker">{t(path ? 'ui:course' : 'ui:step')}</p>
-      <h2 class="lf-inspector__title" id="lf-inspector-title" tabindex="-1">{nameOf(loaded, selected)}</h2>
+      <h2 class="lf-inspector__title" id="lf-inspector-title" tabindex="-1">
+        {#if iconOf(loaded, selected)}<ActivityIcon icon={iconOf(loaded, selected)} />{/if}{nameOf(loaded, selected)}
+      </h2>
       <Chip status={status.status} words={status.words} />
       {#if course}<p class="lf-help">{health(course)}</p>{/if}
       {#if target && target.kind === 'cm' && !target.tracked}
@@ -84,7 +87,7 @@
               <li><label class="lf-check">
                 <input type="checkbox" checked={rule.cmids.includes(a.id)} disabled={readonly || course.health.locked}
                   onchange={(e) => toggleActivity(a.id, e.currentTarget.checked)} />
-                <span>{a.name}</span>
+                <ActivityIcon icon={a.icon} size={18} /><span>{a.name}</span>
                 {#if !a.tracked}<span class="lf-help">· {t('ui:nottracked')}</span>{/if}
               </label></li>
             {/each}

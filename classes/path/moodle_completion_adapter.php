@@ -24,6 +24,8 @@
 
 namespace local_flow\path;
 
+use local_flow\course\module_icon;
+
 /**
  * Reads and writes course completion with core's own calls.
  */
@@ -57,7 +59,7 @@ final class moodle_completion_adapter implements completion_port {
                 continue;
             }
             $activities[] = ['id' => (int) $cm->id, 'name' => $cm->get_formatted_name(), 'modname' => $cm->modname,
-                'tracked' => (int) $cm->completion > 0];
+                'icon' => module_icon::of($cm), 'tracked' => (int) $cm->completion > 0];
         }
         return $activities;
     }

@@ -78,7 +78,7 @@ final class moodle_course_adapter implements course_port {
             $targets[] = [
                 'key' => 'section:' . $section->id, 'kind' => 'section', 'id' => (int) $section->id,
                 'name' => get_section_name($this->course, $section), 'sectionid' => (int) $section->id,
-                'number' => (int) $section->section, 'modname' => '', 'visible' => (bool) $section->visible,
+                'number' => (int) $section->section, 'modname' => '', 'icon' => null, 'visible' => (bool) $section->visible,
                 'tracked' => !empty($tracked[$section->id]), 'graded' => false,
                 'json' => $section->availability, 'hash' => self::hash($section->availability),
             ];
@@ -90,7 +90,8 @@ final class moodle_course_adapter implements course_port {
                 $targets[] = [
                     'key' => 'cm:' . $cm->id, 'kind' => 'cm', 'id' => (int) $cm->id, 'name' => $cm->get_formatted_name(),
                     'sectionid' => (int) $section->id, 'number' => (int) $section->section, 'modname' => $cm->modname,
-                    'visible' => (bool) $cm->visible, 'tracked' => $cm->completion != self::TRACKING_NONE,
+                    'icon' => module_icon::of($cm), 'visible' => (bool) $cm->visible,
+                    'tracked' => $cm->completion != self::TRACKING_NONE,
                     'graded' => isset($graded[$cm->id]), 'json' => $cm->availability, 'hash' => self::hash($cm->availability),
                 ];
             }

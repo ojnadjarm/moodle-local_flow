@@ -1,5 +1,7 @@
 <script lang="ts">
+  import ActivityIcon from './ActivityIcon.svelte';
   import type { Loaded, PlannedWrite, Scope } from '../model/types';
+  import { iconOf } from './viewmodel';
   import { t } from '../strings';
 
   let { writes, scope, loaded, turningoff }: { writes: PlannedWrite[]; scope: Scope; loaded: Loaded; turningoff: boolean } = $props();
@@ -28,7 +30,9 @@
     <ul class="lf-changes">
       {#each group.writes as w (w.kind + w.targetid)}
         <li class="lf-change" class:lf-change--skip={w.conflict || w.refused}>
-          <p class="lf-change__label">{w.label}</p>
+          <p class="lf-change__label">
+            {#if w.kind === 'availability_cm' || w.kind === 'cm_completion'}<ActivityIcon icon={iconOf(loaded, `cm:${w.targetid}`)} size={18} />{/if}{w.label}
+          </p>
           <dl class="lf-change__diff">
             <dt>{t('ui:now')}</dt><dd>{w.now}</dd>
             <dt>{t('ui:willbe')}</dt><dd>{w.after}</dd>

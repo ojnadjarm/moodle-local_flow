@@ -1,10 +1,11 @@
 <script lang="ts">
+  import ActivityIcon from './ActivityIcon.svelte';
   import Icon from './Icon.svelte';
   import type { Command } from '../model/commands';
   import type { Gate, GateMode, Loaded, Step } from '../model/types';
   import { stepKey } from '../model/types';
   import { sourceKey } from '../model/graph';
-  import { nameOf } from './viewmodel';
+  import { iconOf, nameOf } from './viewmodel';
   import { t } from '../strings';
 
   let { loaded, step, choices, path, readonly, dispatch }: {
@@ -35,6 +36,7 @@
       <span class="lf-gate__sources">
         {#each g.sources ?? [] as s (sourceKey(s))}
           <span class="lf-token">
+            {#if iconOf(loaded, sourceKey(s))}<ActivityIcon icon={iconOf(loaded, sourceKey(s))} size={14} />{/if}
             {nameOf(loaded, sourceKey(s))}
             {#if !readonly}
               <button type="button" class="lf-token__x" aria-label={t('ui:remove', nameOf(loaded, sourceKey(s)))}

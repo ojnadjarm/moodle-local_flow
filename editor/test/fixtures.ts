@@ -1,11 +1,17 @@
-import type { CourseInfo, Flow, Loaded, Step, Target } from '../src/model/types';
+import type { CourseInfo, Flow, Loaded, ModIcon, Step, Target } from '../src/model/types';
+
+export const icon = (modname: string, purpose = 'content'): ModIcon => ({
+  url: `https://moodle.test/theme/image.php/boost/${modname}/1/monologo?filtericon=1`, purpose, iconclass: 'activityicon icon',
+  branded: false, title: modname,
+});
 
 export const step = (kind: Step['kind'], instanceid: number, sortorder = 0, extra: Partial<Step> = {}): Step => ({
   kind, instanceid, gates: [], label: '', x: null, y: null, settings: {}, hash: '', needsupdate: false, sortorder, ...extra,
 });
 
 export const target = (kind: Target['kind'], id: number, name: string, sectionid: number, tracked = true): Target => ({
-  key: `${kind}:${id}`, kind, id, name, sectionid, number: sectionid, modname: kind === 'cm' ? 'page' : '', visible: true, tracked, graded: false, hash: '',
+  key: `${kind}:${id}`, kind, id, name, sectionid, number: sectionid, modname: kind === 'cm' ? 'page' : '',
+  icon: kind === 'cm' ? icon('page') : null, visible: true, tracked, graded: false, hash: '',
 });
 
 /** A course with two sections: Welcome (two tracked pages) and Practice (an untracked page and a quiz). */
@@ -25,7 +31,8 @@ export const courseFlow = (): Loaded => {
 export const course = (id: number, name: string, activities = 3): CourseInfo => ({
   id, name, startdate: 0, enddate: 0,
   health: { siteenabled: true, enabled: true, activities, markable: activities, locked: false, custom: false },
-  activities: Array.from({ length: activities }, (_, i) => ({ id: id * 100 + i, name: `${name} ${i + 1}`, modname: 'page', tracked: true })),
+  activities: Array.from({ length: activities }, (_, i) => ({ id: id * 100 + i, name: `${name} ${i + 1}`, modname: 'page', icon: icon('page'),
+    tracked: true })),
 });
 
 /** A path of three courses, no gates yet. */

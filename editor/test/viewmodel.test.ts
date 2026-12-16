@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FlowStore } from '../src/model/store';
 import { setStrings } from '../src/strings';
-import { conflictKeys, finishedRule, fromDateInput, health, rows, sourceChoices, toDateInput } from '../src/ui/viewmodel';
+import { conflictKeys, finishedRule, fromDateInput, health, iconOf, rows, sourceChoices, toDateInput } from '../src/ui/viewmodel';
 import { validate } from '../src/model/validate';
-import { course, courseFlow, pathFlow } from './fixtures';
+import { course, courseFlow, icon, pathFlow } from './fixtures';
 
 beforeAll(() => setStrings({
   'ui:open': 'Open', 'ui:anytime': 'Any time', 'ui:after': 'After {$a}', 'ui:anyof': 'any of {$a}', 'ui:openson': 'Opens {$a}',
@@ -14,6 +14,19 @@ beforeAll(() => setStrings({
 }));
 
 describe('step list', () => {
+  it('draws each activity with its module icon, sections and courses with none', () => {
+    const loaded = courseFlow();
+    loaded.targets![5]!.icon = icon('quiz', 'assessment');
+    const list = rows(loaded, loaded.flow, []);
+    expect(list.map((r) => r.icon?.purpose ?? null)).toEqual([null, 'content', 'content', null, 'content', 'assessment']);
+    expect(list[5]?.icon?.url).toContain('/quiz/');
+    expect(iconOf(loaded, 'cm:22')?.title).toBe('quiz');
+    expect(iconOf(loaded, 'section:1')).toBeNull();
+    const path = pathFlow();
+    expect(rows(path, path.flow, []).every((r) => r.icon === null)).toBe(true);
+    expect(iconOf(path, 'cm:101')?.title).toBe('page');
+  });
+
   it('nests activities under sections and words their rules', () => {
     const loaded = courseFlow();
     const store = new FlowStore(loaded.flow);

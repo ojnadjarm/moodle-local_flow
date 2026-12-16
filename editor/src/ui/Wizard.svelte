@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ActivityIcon from './ActivityIcon.svelte';
   import CourseSearch from './CourseSearch.svelte';
   import DateField from './DateField.svelte';
   import Icon from './Icon.svelte';
@@ -160,7 +161,7 @@
                   {#each c.activities as a (a.id)}
                     <li><label class="lf-check">
                       <input type="checkbox" checked={(wz.picks[c.id] ?? []).includes(a.id)} onchange={(e) => pick(c.id, a.id, e.currentTarget.checked)} />
-                      <span>{a.name}{#if !a.tracked}<span class="lf-help"> · {t('ui:nottracked')}</span>{/if}</span>
+                      <ActivityIcon icon={a.icon} size={18} /><span>{a.name}{#if !a.tracked}&nbsp;<span class="lf-help">· {t('ui:nottracked')}</span>{/if}</span>
                     </label></li>
                   {/each}
                 </ul>

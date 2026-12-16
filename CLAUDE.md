@@ -20,13 +20,15 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 ## Layout
 - PHP: `classes/` (availability compiler/reader/writer, planner + applier + writer registry, path reader/state, repositories,
   external functions, output). Pages are thin shells; `amd/src/boot.js` loads `dist/editor.js` + `dist/editor.css`.
+- Activity icons: `course\module_icon` exports core's `activity_icon` (url, purpose, classes) for targets and path
+  activities; `ui/ActivityIcon.svelte` draws it in core's `activityiconcontainer` markup everywhere an activity shows.
 - Editor: `editor/` (Svelte 5 runes, @xyflow/svelte 2, dagre, Vite). `npm run build` = svelte-check + vite into `dist/`
-  (committed). Bundle 338.8 KB, 112.4 KB gz; css 6.4 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
+  (committed). Bundle 340.7 KB, 112.9 KB gz; css 6.6 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
 - Demo: `cli/fixture.php` (idempotent, own category `local_flow_demo`, 6 courses, 8 users, cohort "New starters"),
   `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies).
 
 ## Tests
-- PHPUnit 108 (`tests/`), Behat 7 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 33
+- PHPUnit 109 (`tests/`), Behat 7 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 34
   (`editor/test/`), Playwright 2 journeys + 2 page checks (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).

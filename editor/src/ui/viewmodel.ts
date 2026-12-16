@@ -1,4 +1,4 @@
-import type { CourseInfo, Flow, Gate, Loaded, PlannedWrite, Step, Target } from '../model/types';
+import type { CourseInfo, Flow, Gate, Loaded, ModIcon, PlannedWrite, Step, Target } from '../model/types';
 import { stepKey } from '../model/types';
 import { gatesOf, sourceKey } from '../model/graph';
 import type { Issue } from '../model/validate';
@@ -15,6 +15,7 @@ export interface Row {
   name: string;
   kind: Step['kind'];
   modname: string;
+  icon: ModIcon | null;
   status: Status;
   words: string;
   note: string;
@@ -41,6 +42,14 @@ export const nameOf = (loaded: Loaded, key: string): string => {
   if (kind === 'course') return loaded.courses?.find((c) => c.id === Number(id))?.name ?? key;
   if (kind === 'previous') return t('ui:previous');
   return loaded.targets?.find((x) => x.key === key)?.name ?? t('ui:missing');
+};
+
+/** Module icon of an activity key (cm:ID) in the course or in any path course, null for anything else. */
+export const iconOf = (loaded: Loaded, key: string): ModIcon | null => {
+  const [kind, id] = key.split(':');
+  if (kind !== 'cm') return null;
+  return loaded.targets?.find((x) => x.key === key)?.icon
+    ?? loaded.courses?.flatMap((c) => c.activities).find((a) => a.id === Number(id))?.icon ?? null;
 };
 
 /** One plain-words line and a status for a step's rules. */
@@ -96,7 +105,7 @@ export const rows = (loaded: Loaded, flow: Flow, issues: Issue[], conflicts: Set
     return flow.steps.map((s) => {
       const key = stepKey(s);
       const course = loaded.courses?.find((c) => c.id === s.instanceid);
-      return { key, depth: 0, name: course?.name ?? key, kind: 'course', modname: '', ...describe(loaded, s, issues, conflicts), note: health(course) };
+      return { key, depth: 0, name: course?.name ?? key, kind: 'course', modname: '', icon: null, ...describe(loaded, s, issues, conflicts), note: health(course) };
     });
   }
   return (loaded.targets ?? []).flatMap((target: Target): Row[] => {
@@ -104,7 +113,7 @@ export const rows = (loaded: Loaded, flow: Flow, issues: Issue[], conflicts: Set
     if (!step) return [];
     const hidden = !target.visible;
     const d = describe(loaded, step, issues, conflicts);
-    return [{ key: target.key, depth: target.kind === 'cm' ? 1 : 0, name: target.name, kind: target.kind, modname: target.modname,
+    return [{ key: target.key, depth: target.kind === 'cm' ? 1 : 0, name: target.name, kind: target.kind, modname: target.modname, icon: target.icon,
       status: hidden && d.status === 'open' ? 'hidden' : d.status, words: hidden && d.status === 'open' ? t('ui:hidden') : d.words,
       note: target.kind !== 'cm' || target.tracked ? '' : t(step.settings['track'] === true ? 'ui:willtrack' : 'ui:nottracked') }];
   });

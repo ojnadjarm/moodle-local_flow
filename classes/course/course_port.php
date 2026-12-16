@@ -40,7 +40,7 @@ interface course_port extends lookup {
     /**
      * Sections and activities in course order.
      *
-     * @return array[] Each: key, kind, id, name, sectionid, number, modname, visible, tracked, graded, json, hash
+     * @return array[] Each: key, kind, id, name, sectionid, number, modname, icon, visible, tracked, graded, json, hash
      */
     public function targets(): array;
 

@@ -49,6 +49,7 @@ final class path_functions_test extends \externallib_advanced_testcase {
         $gen = $this->getDataGenerator();
         $mine = $gen->create_course(['fullname' => 'Welcome aboard']);
         $gen->create_course(['fullname' => 'Welcome party']);
+        $quiz = $gen->create_module('quiz', ['course' => $mine->id]);
         $creator = $gen->create_user();
         $creatorrole = $DB->get_field('role', 'id', ['shortname' => 'coursecreator']);
         role_assign($creatorrole, $creator->id, \context_system::instance());
@@ -60,6 +61,11 @@ final class path_functions_test extends \externallib_advanced_testcase {
             search_courses::execute('Welcome', 0)
         );
         $this->assertSame([(int) $mine->id], array_column($found, 'id'));
+        $this->assertSame(
+            get_fast_modinfo($mine->id)->get_cm($quiz->cmid)->get_icon_url()->out(false),
+            $found[0]['activities'][0]['icon']['url']
+        );
+        $this->assertSame(MOD_PURPOSE_ASSESSMENT, $found[0]['activities'][0]['icon']['purpose']);
 
         $json = json_encode(['name' => 'Starters', 'steps' => [['kind' => 'course', 'instanceid' => $mine->id, 'gates' => [],
             'sortorder' => 0]]]);
