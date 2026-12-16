@@ -1,0 +1,78 @@
+# Testing Path flow
+
+Path flow lets a teacher put a course's sections and activities in order, and a manager put courses in order for a group of
+people. Everything it writes is plain Moodle (restrictions, completion, cohort enrolments, course dates), shown first in a review.
+
+## 1. Set up the demo (2 minutes)
+
+On a Moodle 5.x site with the plugin installed, as the web server user:
+
+```
+php local/flow/cli/fixture.php
+```
+
+It creates a "Path flow demo" category with 6 courses, 8 users and the group of people "New starters", and prints the URLs to
+start from. It never touches other courses and is safe to run again. Every demo user has the password `Flowdemo-2026!`.
+
+| User | Who | What they test |
+|---|---|---|
+| `lf_teacher` | Editing teacher of every demo course | A course's own flow |
+| `lf_manager` | Manager of the demo category | Paths of courses |
+| `lf_learner1` … `lf_learner6` | Members of "New starters" | What learners see |
+
+The courses start in the states a real site has:
+
+| Course | Starting state |
+|---|---|
+| Welcome week | 5 sections, a quiz, an assignment; one hand-made rule on "Deep dive", one activity nobody can mark done ("Team photos"), one rule pointing at a deleted activity ("Wrap-up notes") |
+| Onboarding 1 | Completion tracking off |
+| Onboarding 2 | Activities can be marked done, no rule for finishing |
+| Onboarding 3 | Nothing can be marked done |
+| Onboarding 4 | Its own hand-made rule for finishing (a date) |
+| Onboarding 5 | Locked: a learner already has progress, so its rule for finishing cannot change |
+
+## 2. A course's own flow (teacher, 5 minutes)
+
+1. Log in as `lf_teacher`, open **Welcome week**, then the **Path flow** tab.
+2. The step list shows what Moodle has now: the hand-made rule on "Deep dive" is kept as it is, "Team photos" offers
+   **Let learners mark it done**, "Wrap-up notes" says what is broken.
+3. Pick **Sections one after another** under quick starts, or switch to **Guided** and set a section's "After" or "Opens" by hand.
+   On the canvas, drag from one card to another to link them, or press `C` on a card and `Enter` on another.
+4. **Review changes** lists every change in Moodle words, Now and After Apply. **Apply** writes them.
+5. Log in as `lf_learner1` in another browser: the course page shows the restrictions core shows.
+6. Back as the teacher, **Undo last apply** puts every restriction back exactly as it was.
+
+## 3. A path of courses (manager, 5 minutes)
+
+1. Log in as `lf_manager` and open **Paths** (the fixture prints the URL; it is also a tab of the category's page).
+2. **New path** opens the wizard:
+   - name it and keep **One after another**;
+   - search "Onboarding" and add the 5 courses; drag or use the arrows to order them;
+   - **These activities** is picked, with the activities learners can mark done already ticked; Onboarding 5 keeps its rule
+     because learners have progress in it;
+   - **Who**: "New starters"; dates are optional.
+3. **Review changes** shows, course by course, what turns on: completion tracking, which activities count, and the enrolment of
+   "New starters". **Apply**.
+4. The editor opens on the path: courses in order, each "After" the previous one.
+
+## 4. What learners see (learner, 3 minutes)
+
+1. Log in as `lf_learner1`: **My paths** is in the top navigation (users in no path do not get it).
+2. The first course is **Up next** with a **Continue** button; the others are **Later**, with the course they come after.
+   The order is a suggestion: every course opens.
+3. Open Onboarding 1 and mark its activities done. Back in My paths, it is **Done** and Onboarding 2 is **Up next**.
+
+## 5. Keyboard only
+
+Every screen works without a mouse: `Tab` through the step list, the inspector and the wizard; on the canvas, focus a card and
+use the arrow keys to move it (`Shift` for bigger steps), `C` then `Enter` on another card to link them, `Escape` to cancel.
+Changes are announced to screen readers.
+
+## 6. Start again
+
+```
+php local/flow/cli/reset.php
+```
+
+Deletes the demo's paths and courses (only inside the demo category, with their recycle bin copies) and builds them again.
+Users and "New starters" stay.

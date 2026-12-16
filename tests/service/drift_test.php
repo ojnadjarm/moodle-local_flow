@@ -76,6 +76,25 @@ final class drift_test extends \advanced_testcase {
     }
 
     /**
+     * Deleting a course deletes its own flow with it.
+     */
+    public function test_course_deleted_drops_its_flow(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course] = planner_test::course();
+        $service = new course_flow_service($course->id);
+        $flow = $service->load()['flow'];
+        $flow['mode'] = flow::MODE_GUIDED;
+        $service->apply($service->wanted($flow), 2);
+        $id = (new flow_repository())->for_course($course->id)->id;
+
+        delete_course($course, false);
+        $this->assertNull((new flow_repository())->for_course($course->id));
+        $this->assertFalse($DB->record_exists('local_flow_step', ['flowid' => $id]));
+    }
+
+    /**
      * A new start date flags a step opened relative to it; an unrelated course edits nothing.
      */
     public function test_start_date_moves(): void {

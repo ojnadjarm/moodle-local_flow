@@ -44,12 +44,16 @@ final class observer {
     }
 
     /**
-     * A deleted course leaves every path it was in; those paths are flagged.
+     * A deleted course takes its own flow with it and leaves every path it was in; those paths are flagged.
      *
      * @param \core\event\course_deleted $event Event
      */
     public static function course_deleted(\core\event\course_deleted $event): void {
         $repository = new flow_repository();
+        $own = $repository->for_course((int) $event->objectid);
+        if ($own) {
+            $repository->delete($own->id);
+        }
         foreach ($repository->paths_with_course((int) $event->objectid) as $path) {
             $saved = $repository->save($path->without_step('course:' . $event->objectid), (int) $event->userid);
             $repository->flag($saved->id);
