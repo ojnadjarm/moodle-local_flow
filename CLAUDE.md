@@ -27,7 +27,7 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 
 ## Tests
 - PHPUnit 108 (`tests/`), Behat 7 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 33
-  (`editor/test/`), Playwright 2 journeys (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
+  (`editor/test/`), Playwright 2 journeys + 2 page checks (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).
 
@@ -37,6 +37,9 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 - moodlecheck rejects generic `@param` types (`array<int, bool>`): use `bool[]` or `array`.
 - Turning completion on also sets `showcompletionconditions` when the course has none, or learners get no "Mark as done".
 - Strings change only with a version bump and an upgrade (string cache).
+- The editor lays out by its own width (container queries on `.local-flow-root`), never the viewport: Moodle's drawers
+  take 285 px. 900-1199 px: list over inspector on the left, canvas right. The breadcrumb and title follow the saved
+  path name (`gateway/page.ts`).
 
 ## Open (next phases)
 - Access lock (`availability_flow` / `enrol_flow`), moving paths between sites, Mooblox consuming `api`.
