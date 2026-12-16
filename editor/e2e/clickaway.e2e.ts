@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { courseId, logIn } from './helpers';
+import { buildPath, courseId, deletePath, logIn } from './helpers';
 
 /** A point on the map where nothing but the empty canvas is under the pointer. */
 const emptySpot = async (page: Page): Promise<{ x: number; y: number }> => {
@@ -17,18 +17,12 @@ const emptySpot = async (page: Page): Promise<{ x: number; y: number }> => {
   return spot as { x: number; y: number };
 };
 
-const pathEditor = async (page: Page): Promise<void> => {
-  await page.goto('/local/flow/paths.php?contextid=1201');
-  await page.locator('a[href*="/local/flow/path.php?id="]').first().click();
-  await expect(page.locator('#lf-path-name')).toBeVisible();
-};
-
 const selectedCards = (page: Page) => page.locator('.lf-canvas .lf-card--selected');
 const card = (page: Page) => page.locator('.lf-sheet--card[role="dialog"]');
 
 test('on the path map a click on empty space clears the selection; a drag, a zoom or a click in the inspector does not; a modal edit stays', async ({ browser }) => {
   const page = await logIn(browser, 'lf_manager');
-  await pathEditor(page);
+  await buildPath(page, 'Click-away path', ['Welcome', 'Onboarding 2']);
   const inspector = page.locator('.lf-pane--inspector');
   await page.locator('nav.lf-pane--list .lf-row').first().click();
   await card(page).getByRole('button', { name: 'Done' }).click();
@@ -61,6 +55,7 @@ test('on the path map a click on empty space clears the selection; a drag, a zoo
 
   await page.locator('nav.lf-pane--list').click({ position: { x: 20, y: (await page.locator('nav.lf-pane--list').boundingBox())!.height - 10 } });
   await expect(page.locator('nav.lf-pane--list .lf-row--selected')).toHaveCount(0);
+  await deletePath(browser, 'Click-away path');
 });
 
 test('in a course flow a click on empty space or Esc clears the selection', async ({ browser }) => {

@@ -1,17 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { courseId, logIn } from './helpers';
-
-const pathEditor = async (page: Page): Promise<void> => {
-  await page.goto('/local/flow/paths.php?contextid=1201');
-  await page.locator('a[href*="/local/flow/path.php?id="]').first().click();
-  await expect(page.locator('#lf-path-name')).toBeVisible();
-};
+import { buildPath, courseId, deletePath, logIn } from './helpers';
 
 const dialog = (page: Page) => page.locator('.lf-sheet--card[role="dialog"]');
 
 test('on the path map a course card opens in a modal; the inspector keeps Path settings; Esc, ×, backdrop and Done close it; Del still works', async ({ browser }) => {
   const page = await logIn(browser, 'lf_manager');
-  await pathEditor(page);
+  await buildPath(page, 'Modal path', ['Welcome', 'Onboarding 2']);
   const inspector = page.locator('.lf-pane--inspector');
   const card = page.locator('.lf-canvas .lf-card__body').nth(1);
   const name = (await card.locator('.lf-card__text').textContent()) ?? '';
@@ -55,6 +49,7 @@ test('on the path map a course card opens in a modal; the inspector keeps Path s
   await page.locator('.lf-notice button', { hasText: 'Undo' }).click();
   await expect(row).toHaveCount(1);
   await expect(inspector.locator('#lf-path-name')).toBeVisible();
+  await deletePath(browser, 'Modal path');
 });
 
 test('in a course flow an activity or section card opens in a modal; the inspector keeps Course settings', async ({ browser }) => {
