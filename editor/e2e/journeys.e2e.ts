@@ -1,30 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-
-const password = process.env.LF_PASS ?? 'Flowdemo-2026!';
-
-const logIn = async (browser: Browser, username: string): Promise<Page> => {
-  const page = await (await browser.newContext()).newPage();
-  await page.addLocatorHandler(page.locator('[data-flexitour="container"]'), async () => {
-    await page.locator('[data-flexitour="container"] [data-role="end"]').click();
-  });
-  await page.goto('/login/index.php');
-  await page.fill('#username', username);
-  await page.fill('#password', password);
-  await page.click('#loginbtn');
-  await expect(page.locator('#user-menu-toggle')).toBeVisible();
-  return page;
-};
-
-const courseId = async (page: Page, shortname: string): Promise<number> => {
-  await page.goto(`/course/view.php?name=${shortname}`);
-  const id = Number(/course-(\d+)/.exec((await page.getAttribute('body', 'class')) ?? '')?.[1]);
-  expect(id).toBeGreaterThan(0);
-  return id;
-};
-
-const confirmModal = async (page: Page): Promise<void> => {
-  await page.locator('.modal.show [data-action="save"]').click();
-};
+import { expect, test } from '@playwright/test';
+import { confirmModal, courseId, logIn } from './helpers';
 
 test('a teacher puts sections in order, the learner sees the lock, undo opens it', async ({ browser }) => {
   let page = await logIn(browser, 'lf_teacher');
