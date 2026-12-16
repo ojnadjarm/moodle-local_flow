@@ -200,3 +200,14 @@
 .lf-history { list-style: none; margin: 0; padding: 0; }
 .lf-history__item { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--lf-line); }
 .lf-history__item--undone .lf-history__summary { color: var(--lf-muted); text-decoration: line-through; }
+.lf-quick { margin: 0 16px 8px; }
+.lf-quick .lf-kicker { margin-bottom: 8px; }
+.lf-quick__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lf-quick__item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 1px solid var(--lf-line);
+  border-radius: var(--lf-radius); background: var(--lf-bg); font: inherit; text-align: left; color: var(--lf-text); cursor: pointer;
+  transition: border-color var(--lf-motion), background var(--lf-motion);
+}
+.lf-quick__item:hover { border-color: var(--lf-accent); background: var(--lf-accent-soft); }
+.lf-quick__item:focus-visible { outline: 2px solid var(--lf-accent); outline-offset: 1px; }
+.lf-quick__name { font-weight: 600; }

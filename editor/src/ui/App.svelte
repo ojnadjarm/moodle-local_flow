@@ -7,10 +7,12 @@
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
   import PathSettings from './PathSettings.svelte';
+  import QuickStarts from './QuickStarts.svelte';
   import StepList from './StepList.svelte';
   import { moodleConfirm, type Confirm } from '../gateway/confirm';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
+  import { quickStart, type QuickStart } from '../model/quickstarts';
   import { FlowStore } from '../model/store';
   import type { Flow, FoundCourse, Loaded, PlannedWrite } from '../model/types';
   import { stepKey } from '../model/types';
@@ -115,6 +117,12 @@
     });
   };
 
+  const pickStart = (start: QuickStart): void => {
+    if (!loaded || !flow) return;
+    dispatch({ type: 'replace', flow: quickStart(start, { ...loaded, flow }) });
+    announce(t(`ui:qs:${start}`));
+  };
+
   const select = (key: string): void => {
     selected = key;
     queueMicrotask(() => document.getElementById('lf-inspector-title')?.focus());
@@ -189,6 +197,7 @@
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
         {#if free}
           <p class="lf-note">{t('ui:freehelp')}</p>
+          {#if !readonly}<QuickStarts onpick={pickStart} />{/if}
         {/if}
         {#if path && selected === ''}
           <PathSettings {loaded} {flow} {readonly} {dispatch} />
