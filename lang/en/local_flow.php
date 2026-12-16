@@ -26,3 +26,4 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['pluginname'] = 'Path flow';
 $string['privacy:metadata'] = 'The Path flow plugin does not store any personal data.';
+$string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
