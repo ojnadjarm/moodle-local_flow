@@ -1,0 +1,91 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Behat navigation for local_flow.
+ *
+ * @package    local_flow
+ * @category   test
+ * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+// NOTE: no MOODLE_INTERNAL test here, this file may be required by behat before including /config.php.
+
+require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
+
+/**
+ * Behat page resolvers for Path flow.
+ */
+class behat_local_flow extends behat_base {
+    /**
+     * Resolves "<course shortname>" "local_flow > Flow" and "<path name>" "local_flow > Path".
+     *
+     * @param string $type Page type
+     * @param string $identifier Course shortname or path name
+     * @return moodle_url
+     */
+    protected function resolve_page_instance_url(string $type, string $identifier): moodle_url {
+        global $DB;
+        switch (strtolower($type)) {
+            case 'flow':
+                return new moodle_url('/local/flow/flow.php', ['id' => $this->get_course_id($identifier)]);
+            case 'path':
+                $id = $DB->get_field('local_flow', 'id', ['scope' => 'path', 'name' => $identifier], MUST_EXIST);
+                return new moodle_url('/local/flow/path.php', ['id' => $id]);
+            default:
+                throw new Exception('Unrecognised local_flow page type "' . $type . '."');
+        }
+    }
+
+    /**
+     * Resolves "local_flow > Paths" and "local_flow > My paths".
+     *
+     * @param string $page Page name
+     * @return moodle_url
+     */
+    protected function resolve_page_url(string $page): moodle_url {
+        switch (strtolower($page)) {
+            case 'paths':
+                return new moodle_url('/local/flow/paths.php');
+            case 'my paths':
+                return new moodle_url('/local/flow/mypaths.php');
+            default:
+                throw new Exception('Unrecognised local_flow page "' . $page . '."');
+        }
+    }
+
+    /**
+     * Opens a Path flow page and checks Moodle refuses it for lack of permission.
+     *
+     * @Then /^I should be denied the "(?P<identifier>[^"]*)" "local_flow > (?P<type>[^"]*)" page$/
+     * @param string $identifier Course shortname or path name
+     * @param string $type Page type
+     */
+    public function i_should_be_denied_the_page(string $identifier, string $type): void {
+        $url = $this->resolve_page_instance_url($type, $identifier);
+        $this->getSession()->visit($this->locate_path($url->out_as_local_url(false)));
+        $text = $this->getSession()->getPage()->getText();
+        if (
+            strpos($text, get_string('nopermissions', 'error', '')) === false &&
+                strpos($text, 'do not currently have permissions') === false
+        ) {
+            throw new \Behat\Mink\Exception\ExpectationException('The page was not denied', $this->getSession());
+        }
+        // Leave the error page so the exception check after the step sees a normal page.
+        $this->getSession()->visit($this->locate_path('/my/courses.php'));
+    }
+}
