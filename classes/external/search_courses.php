@@ -72,6 +72,22 @@ class search_courses extends external_api {
             'name' => new external_value(PARAM_TEXT, 'Course name'),
             'shortname' => new external_value(PARAM_TEXT, 'Short name'),
             'category' => new external_value(PARAM_TEXT, 'Category name'),
+            'startdate' => new external_value(PARAM_INT, 'Course start'),
+            'enddate' => new external_value(PARAM_INT, 'Course end, 0 for none'),
+            'health' => new external_single_structure([
+                'siteenabled' => new external_value(PARAM_BOOL, 'Site tracks what learners finish'),
+                'enabled' => new external_value(PARAM_BOOL, 'Course tracks what learners finish'),
+                'activities' => new external_value(PARAM_INT, 'Activities that can count'),
+                'markable' => new external_value(PARAM_INT, 'Activities learners can mark done'),
+                'locked' => new external_value(PARAM_BOOL, 'Learners already have progress'),
+                'custom' => new external_value(PARAM_BOOL, 'Has its own rule for being finished'),
+            ]),
+            'activities' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'Course module id'),
+                'name' => new external_value(PARAM_TEXT, 'Name'),
+                'modname' => new external_value(PARAM_PLUGIN, 'Module'),
+                'tracked' => new external_value(PARAM_BOOL, 'Learners can mark it done'),
+            ])),
         ]));
     }
 }

@@ -142,9 +142,7 @@ export interface ApplyResult {
   skipped: string[];
 }
 
-export interface FoundCourse {
-  id: number;
-  name: string;
+export interface FoundCourse extends CourseInfo {
   shortname: string;
   category: string;
 }

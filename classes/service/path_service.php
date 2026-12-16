@@ -135,7 +135,7 @@ final class path_service {
      *
      * @param string $query Search words
      * @param int $limit Most results
-     * @return array[] Each: id, name, shortname, category
+     * @return array[] Each: course_info() plus shortname and category
      */
     public function search_courses(string $query, int $limit = 20): array {
         $courses = \core_course_category::search_courses(
@@ -146,9 +146,10 @@ final class path_service {
         $result = [];
         foreach ($courses as $course) {
             $context = \context_course::instance($course->id);
-            $result[] = ['id' => (int) $course->id, 'name' => format_string($course->fullname, true, ['context' => $context]),
+            $result[] = $this->course_info(get_course($course->id)) + [
                 'shortname' => format_string($course->shortname, true, ['context' => $context]),
-                'category' => format_string(\core_course_category::get($course->category, IGNORE_MISSING, true)?->name ?? '')];
+                'category' => format_string(\core_course_category::get($course->category, IGNORE_MISSING, true)?->name ?? ''),
+            ];
         }
         return $result;
     }
