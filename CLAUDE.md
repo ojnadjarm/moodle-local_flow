@@ -59,8 +59,9 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   on purpose (the wizard flags them; the instructions take them out).
 
 ## Tests
-- PHPUnit 129 (`tests/`), Behat 19 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 65
+- PHPUnit 129 (`tests/`), Behat 19 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 67
   (`editor/test/`), Playwright 2 journeys + 2 page checks + 2 click-away + 3 modal (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
+  e2e runs on a fresh site: path tests build and delete their own demo path, the page check sets the course index open and closed.
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).
 
@@ -75,6 +76,8 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   all/these/keep rules and released the old completion writes from the ledger without undoing them.
 - `enrol_manual` allows one instance per course and `enrol_cohort` sync reactivates suspended users: the lock is `enrol_self`.
 - Strings change only with a version bump and an upgrade (string cache).
+- A count string (`{$a} learners`) has a `…one` sibling and every caller picks it (`wording.test.ts`); learner counts go
+  through `losing()` / `gaining()` in `viewmodel.ts`.
 - The editor lays out by its own width (container queries on `.local-flow-root`), never the viewport: Moodle's drawers
   take 285 px. 900-1199 px: list over inspector on the left, canvas right. The breadcrumb and title follow the saved
   path name (`gateway/page.ts`).
