@@ -44,6 +44,9 @@ final class flow_repository {
      */
     public function save(flow $flow, int $userid): flow {
         global $DB;
+        if ($flow->has_cycle()) {
+            throw new \moodle_exception('error:cycle', 'local_flow');
+        }
         $now = time();
         $row = (object) [
             'scope' => $flow->scope, 'contextid' => $flow->contextid, 'courseid' => $flow->courseid,
