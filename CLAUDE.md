@@ -15,7 +15,13 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   section's tracked set, restores links to empty sections, and flags drift so the next apply follows the activities.
 - **Paths** (`paths.php`, `path.php`, category or site, `local/flow:managepaths`): a 4-screen wizard (name and shape, courses,
   finished when, who and when) or the editor; writes one cohort enrolment per course, the lock and course dates. Who is
-  always a cohort. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
+  always a cohort: **People I pick** (user search, "Add everyone learning in" a course) makes the path's own cohort on Save
+  (`path\path_cohort`: system context, idnumber `local_flow_path_<id>`, component `local_flow`, name = path name), keeps its
+  members and name in step, and deletes it with the path (never a cohort it did not make); needs `moodle/cohort:manage` +
+  `assign` at site level, else only "A group that already exists" (cohorts of the path's context and its parents).
+- **Path editor keys**: Del/Backspace takes the selected course out (Undo in the notice, Ctrl+Z), Esc and "← Path settings"
+  (list row and inspector top) go back to Path settings; "Edit this course's flow" and "Take out of the path" are buttons
+  at the top of the course inspector. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
   criteria) or picked activities that have completion conditions; the others show greyed with a link to their settings.
 - **Next course lock** (path setting, default Hidden): Open = order only; Hidden = enrolled but suspended until the previous
   course is finished; Not enrolled = no enrolment until then. Both use one closed `enrol_self` instance per path and
@@ -37,12 +43,12 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 - Activity icons: `course\module_icon` exports core's `activity_icon` (url, purpose, classes) for targets and path
   activities; `ui/ActivityIcon.svelte` draws it in core's `activityiconcontainer` markup everywhere an activity shows.
 - Editor: `editor/` (Svelte 5 runes, @xyflow/svelte 2, dagre, Vite). `npm run build` = svelte-check + vite into `dist/`
-  (committed). Bundle 350.1 KB, 115.5 KB gz; css 7.0 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
+  (committed). Bundle 357.9 KB, 117.5 KB gz; css 7.2 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
 - Demo: `cli/fixture.php` (idempotent, own category `local_flow_demo`, 6 courses, 8 users, cohort "New starters"),
   `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies).
 
 ## Tests
-- PHPUnit 119 (`tests/`), Behat 13 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 48
+- PHPUnit 125 (`tests/`), Behat 17 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 56
   (`editor/test/`), Playwright 2 journeys + 2 page checks (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).
@@ -52,6 +58,7 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   edge, zoomed out to 0.6 at most so no card is cut at the right edge (`layout.startZoom`). fitView padding takes
   px strings: a bare number is pixels (`0.15` was 0 px and cut the outer cards).
 - Never name a Svelte variable `state` (clashes with `$state`).
+- Core's `cohort_get_available_cohorts()` reads only parent contexts: a site-level path saw no cohorts. Use `path_cohort::available()`.
 - moodlecheck rejects generic `@param` types (`array<int, bool>`): use `bool[]` or `array`.
 - Never write completion: no `COMPLETION_TRACKING_MANUAL`, no criteria (owner, T2677). Upgrade 2026121620 migrated old
   all/these/keep rules and released the old completion writes from the ledger without undoing them.

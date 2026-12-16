@@ -4,6 +4,7 @@
   import Chip from './Chip.svelte';
   import DateField from './DateField.svelte';
   import FinishedField from './FinishedField.svelte';
+  import Icon from './Icon.svelte';
   import type { Command } from '../model/commands';
   import type { Flow, Loaded } from '../model/types';
   import { stepKey } from '../model/types';
@@ -13,9 +14,9 @@
   import { finishedRule, type FinishedRule } from '../model/finished';
   import { t } from '../strings';
 
-  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove, wwwroot = '' }: {
+  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove, onback, wwwroot = '' }: {
     loaded: Loaded; flow: Flow; selected: string; issues: Issue[]; conflicts: Set<string>; readonly: boolean; dispatch: (c: Command) => void;
-    onremove?: (key: string) => void; wwwroot?: string;
+    onremove?: (key: string) => void; onback?: () => void; wwwroot?: string;
   } = $props();
 
   const step = $derived(stepOf(flow, selected));
@@ -38,14 +39,24 @@
 {#if step && status}
   <div class="lf-inspector">
     <header class="lf-inspector__head">
+      {#if onback}
+        <button type="button" class="lf-btn lf-btn--quiet lf-back" title={t('ui:backtosettings:key')} onclick={onback}>
+          <Icon name="left" />{t('ui:backtosettings')}</button>
+      {/if}
       <p class="lf-kicker">{t(path ? 'ui:course' : 'ui:step')}</p>
       <h2 class="lf-inspector__title" id="lf-inspector-title" tabindex="-1">
         {#if iconOf(loaded, selected)}<ActivityIcon icon={iconOf(loaded, selected)} />{/if}{nameOf(loaded, selected)}
       </h2>
       <Chip status={status.status} words={status.words} />
-      {#if course}
-        <p class="lf-help">{health(course)}</p>
-        <a class="lf-btn lf-btn--quiet lf-courseflow" href="{wwwroot}/local/flow/flow.php?id={course.id}">{t('ui:editcourseflow')}</a>
+      {#if course}<p class="lf-help">{health(course)}</p>{/if}
+      {#if course || (onremove && !readonly)}
+        <div class="lf-inspector__actions">
+          {#if course}<a class="lf-btn" href="{wwwroot}/local/flow/flow.php?id={course.id}"><Icon name="flow" />{t('ui:editcourseflow')}</a>{/if}
+          {#if onremove && !readonly}
+            <button type="button" class="lf-btn lf-btn--danger" title={t('ui:removecourse:key')} aria-keyshortcuts="Delete"
+              onclick={() => onremove(selected)}><Icon name="trash" />{t('ui:removecourse')}</button>
+          {/if}
+        </div>
       {/if}
       {#if target && target.kind === 'cm' && !target.tracked}
         <p class="lf-help">{t('ui:nottracked')}{#if target.url}&nbsp;<a href={target.url} target="_blank" rel="noopener">{t('ui:setcompletion')}</a>{/if}</p>
@@ -78,9 +89,6 @@
         onchange={(time) => dispatch({ type: 'date', key: selected, date: 'starts', time })} />
       <DateField id={id('ends')} label={t('ui:ends')} time={gatesOf(step, 'ends')[0]?.time} disabled={readonly}
         onchange={(time) => dispatch({ type: 'date', key: selected, date: 'ends', time })} />
-      {#if onremove && !readonly}
-        <button type="button" class="lf-btn lf-btn--quiet lf-danger" onclick={() => onremove(selected)}>{t('ui:removecourse')}</button>
-      {/if}
     {:else}
       <DateField id={id('opens')} label={t('ui:opens')} time={gatesOf(step, 'opens')[0]?.time} disabled={readonly}
         onchange={(time) => dispatch({ type: 'date', key: selected, date: 'opens', time })} />

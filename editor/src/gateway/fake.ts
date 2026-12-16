@@ -1,4 +1,4 @@
-import type { ApplyResult, Flow, FoundCourse, Loaded, PlannedWrite, Scope } from '../model/types';
+import type { ApplyResult, Flow, FoundCourse, Loaded, Person, PlannedWrite, Scope } from '../model/types';
 import { stepKey } from '../model/types';
 import { GatewayError, type FlowGateway } from './gateway';
 
@@ -11,7 +11,7 @@ export class FakeGateway implements FlowGateway {
   private readonly undoStack = new Map<string, Flow[]>();
   private nextId = 100;
 
-  constructor(seed: Loaded[] = [], private readonly courses: FoundCourse[] = []) {
+  constructor(seed: Loaded[] = [], private readonly courses: FoundCourse[] = [], private readonly people: Person[] = []) {
     for (const loaded of seed) this.data.set(this.key(loaded.flow.scope, loaded.flow.scope === 'course' ? loaded.flow.courseid : loaded.flow.id), clone(loaded));
   }
 
@@ -76,6 +76,12 @@ export class FakeGateway implements FlowGateway {
     this.calls.push(`search ${query}`);
     const q = query.toLowerCase();
     return this.courses.filter((c) => c.name.toLowerCase().includes(q));
+  }
+
+  async searchPeople(pathid: number, query: string, courseid = 0): Promise<Person[]> {
+    this.calls.push(`people ${pathid} ${query} ${courseid}`);
+    const q = query.toLowerCase();
+    return courseid ? this.people : this.people.filter((p) => q && p.name.toLowerCase().includes(q));
   }
 
   private key(scope: Scope, id: number): string {

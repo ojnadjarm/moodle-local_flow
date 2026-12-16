@@ -1,4 +1,4 @@
-import type { ApplyResult, Flow, FoundCourse, Loaded, PlannedWrite, Scope } from '../model/types';
+import type { ApplyResult, Flow, FoundCourse, Loaded, Person, PlannedWrite, Scope } from '../model/types';
 import { GatewayError, type FlowGateway } from './gateway';
 
 export interface Session {
@@ -49,6 +49,10 @@ export class AjaxGateway implements FlowGateway {
 
   searchCourses(query: string, contextid: number): Promise<FoundCourse[]> {
     return this.call('local_flow_search_courses', { query, contextid });
+  }
+
+  searchPeople(pathid: number, query: string, courseid = 0): Promise<Person[]> {
+    return this.call('local_flow_search_people', { pathid, query, courseid });
   }
 
   private async call<T>(methodname: string, args: Record<string, unknown>): Promise<T> {

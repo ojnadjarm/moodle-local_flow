@@ -2,8 +2,8 @@
   import { POLICIES, type Policy } from '../model/wizard';
   import { t } from '../strings';
 
-  let { policy, names, cohortid, readonly, idbase, onchange }: {
-    policy: string; names: string[]; cohortid: number; readonly: boolean; idbase: string; onchange: (policy: Policy) => void;
+  let { policy, names, haswho, readonly, idbase, onchange }: {
+    policy: string; names: string[]; haswho: boolean; readonly: boolean; idbase: string; onchange: (policy: Policy) => void;
   } = $props();
 
   const course = (i: number): string => names[i] ?? `${t('ui:course')} ${i + 1}`;
@@ -23,7 +23,7 @@
     {/each}
   </div>
   <p class="lf-help">{t('ui:lockhelp')}</p>
-  {#if locked && !cohortid}<p class="lf-note lf-note--flush">{t('ui:lock:nocohort')}</p>{/if}
+  {#if locked && !haswho}<p class="lf-note lf-note--flush">{t('ui:lock:nocohort')}</p>{/if}
 
   <figure class="lf-sees" aria-labelledby="{idbase}-sees">
     <figcaption id="{idbase}-sees" class="lf-kicker">{t('ui:lock:sees')}</figcaption>

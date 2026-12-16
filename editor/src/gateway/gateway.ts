@@ -1,4 +1,4 @@
-import type { ApplyResult, Flow, FoundCourse, Loaded, PlannedWrite, Scope } from '../model/types';
+import type { ApplyResult, Flow, FoundCourse, Loaded, Person, PlannedWrite, Scope } from '../model/types';
 
 /** Everything the editor asks of Moodle. */
 export interface FlowGateway {
@@ -9,6 +9,8 @@ export interface FlowGateway {
   savePath(id: number, contextid: number, flow: Partial<Flow>): Promise<number>;
   deletePath(id: number): Promise<ApplyResult>;
   searchCourses(query: string, contextid: number): Promise<FoundCourse[]>;
+  /** People matching the words, or the learners of a course when courseid is set. */
+  searchPeople(pathid: number, query: string, courseid?: number): Promise<Person[]>;
 }
 
 /** A Moodle error the user can read. */

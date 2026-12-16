@@ -6,7 +6,10 @@
   import Icon from './Icon.svelte';
   import ReviewList from './ReviewList.svelte';
   import Sheet from './Sheet.svelte';
+  import WhoField from './WhoField.svelte';
   import type { Confirm } from '../gateway/confirm';
+  import type { Command } from '../model/commands';
+  import { hasWho } from '../model/who';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Loaded, PlannedWrite } from '../model/types';
   import { SCREENS, addCourse, blockers, moveCourse, startWizard, wizardFlow, type Shape } from '../model/wizard';
@@ -87,6 +90,10 @@
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   });
+  const setWho = (cmd: Command): void => {
+    if (cmd.type === 'people') wz = { ...wz, people: cmd.people, cohortid: cmd.cohortid ?? wz.cohortid };
+    else if (cmd.type === 'cohort') wz = { ...wz, cohortid: cmd.cohortid };
+  };
   const setDate = (courseid: number, which: 'starts' | 'ends', time: number | null): void => {
     const now = { ...(wz.dates[courseid] ?? {}) };
     if (time === null) delete now[which];
@@ -162,15 +169,9 @@
         {/each}
       </ul>
     {:else}
-      <div class="lf-field">
-        <label for="lf-wz-who">{t('ui:who')}</label>
-        <select id="lf-wz-who" bind:value={wz.cohortid} aria-describedby="lf-wz-who-help">
-          <option value={0}>{t('ui:nocohort')}</option>
-          {#each loaded.cohorts ?? [] as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
-        </select>
-        <p class="lf-help" id="lf-wz-who-help">{t('ui:whohelp')}</p>
-      </div>
-      <LockField policy={wz.policy} names={wz.courses.map((c) => c.name)} cohortid={wz.cohortid} readonly={false} idbase="lf-wz"
+      <WhoField {loaded} {gateway} pathid={id} people={wz.people} cohortid={wz.cohortid} courses={wz.courses} readonly={false}
+        idbase="lf-wz" onchange={setWho} />
+      <LockField policy={wz.policy} names={wz.courses.map((c) => c.name)} haswho={hasWho(wz)} readonly={false} idbase="lf-wz"
         onchange={(p) => (wz.policy = p)} />
       <h3 class="lf-kicker">{t('ui:wz:when')}</h3>
       <ul class="lf-wzcourses">

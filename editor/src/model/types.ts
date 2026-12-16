@@ -56,6 +56,15 @@ export interface Flow {
   needsupdate: boolean;
   steps: Step[];
   suggested: Edge[];
+  /** Paths: people of the path's own group, null when it takes an existing group. */
+  people?: Person[] | null;
+}
+
+export interface Person {
+  id: number;
+  name: string;
+  /** An identity field the user may see, such as the email. */
+  detail?: string;
 }
 
 /** The icon core draws for an activity: image, purpose colour, classes. */
@@ -137,6 +146,8 @@ export interface Loaded {
   coursestart?: number;
   courses?: CourseInfo[];
   cohorts?: Named[];
+  /** Paths: may the user pick people (cohort rights), and the path's own group id, 0 when not made yet. */
+  who?: { canpeople: boolean; own: number };
   history: Revision[];
   canundo: boolean;
   readonly: boolean;

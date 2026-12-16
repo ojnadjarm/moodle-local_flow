@@ -44,6 +44,7 @@
       linking = key;
       announce(t('ui:connecting', name(key)));
     } else if (e.key === 'Escape' && linking) {
+      e.stopPropagation();
       linking = '';
       announce(t('ui:connectcancel'));
     } else if ((e.key === 'Enter' || e.key === ' ') && linking && linking !== key) {

@@ -1,4 +1,4 @@
-import type { Edge, Flow, Gate, GateMode, Step } from './types';
+import type { Edge, Flow, Gate, GateMode, Person, Step } from './types';
 import { stepKey } from './types';
 import { sourceKey } from './graph';
 
@@ -8,6 +8,7 @@ export type DateType = 'opens' | 'closes' | 'starts' | 'ends';
 export type Command =
   | { type: 'name'; name: string }
   | { type: 'cohort'; cohortid: number }
+  | { type: 'people'; people: Person[] | null; cohortid?: number }
   | { type: 'settings'; settings: Record<string, unknown> }
   | { type: 'gates'; key: string; gates: Gate[] }
   | { type: 'connect'; from: string; to: string; mode?: GateMode; min?: number }
@@ -47,6 +48,8 @@ export const applyCommand = (flow: Flow, cmd: Command): Flow => {
       return { ...flow, name: cmd.name };
     case 'cohort':
       return { ...flow, cohortid: cmd.cohortid };
+    case 'people':
+      return { ...flow, people: cmd.people, cohortid: cmd.cohortid ?? flow.cohortid };
     case 'settings':
       return { ...flow, settings: { ...flow.settings, ...cmd.settings } };
     case 'gates':

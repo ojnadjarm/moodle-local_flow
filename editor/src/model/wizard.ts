@@ -1,6 +1,7 @@
 import { applyCommand } from './commands';
 import { defaultRule, unfinishable, type FinishedRule } from './finished';
-import type { CourseInfo, Flow, Loaded } from './types';
+import type { CourseInfo, Flow, Loaded, Person } from './types';
+import { hasWho } from './who';
 
 export type Shape = 'linear' | 'any' | 'blank';
 export type Policy = 'open' | 'hidden' | 'enrol';
@@ -14,15 +15,19 @@ export interface WizardState {
   courses: CourseInfo[];
   rules: Record<number, FinishedRule>;
   cohortid: number;
+  /** People picked by hand, null when an existing group takes the path. */
+  people: Person[] | null;
   policy: Policy;
   dates: Record<number, { starts?: number; ends?: number }>;
 }
 
-/** Defaults: one after another, hidden until the previous course is finished, the only group of people when there is one. */
-export const startWizard = (loaded: Loaded): WizardState => ({
-  name: '', shape: 'linear', courses: [], rules: {}, dates: {}, policy: 'hidden',
-  cohortid: loaded.cohorts?.length === 1 ? (loaded.cohorts[0]?.id ?? 0) : 0,
-});
+/** Defaults: one after another, hidden until the previous course is finished, people picked by hand when the user may,
+ * else the only group of people when there is one. */
+export const startWizard = (loaded: Loaded): WizardState => {
+  const people = Array.isArray(loaded.flow.people) ? loaded.flow.people : null;
+  return { name: '', shape: 'linear', courses: [], rules: {}, dates: {}, policy: 'hidden', people,
+    cohortid: people ? (loaded.who?.own ?? 0) : loaded.cohorts?.length === 1 ? (loaded.cohorts[0]?.id ?? 0) : 0 };
+};
 
 /** Adds a course at the end with its default rule. */
 export const addCourse = (state: WizardState, course: CourseInfo): WizardState =>
@@ -49,7 +54,7 @@ export const blockers = (state: WizardState, screen: Screen): [string, string][]
       return state.courses.filter((c) => unfinishable(state.rules[c.id] ?? defaultRule(c), c))
         .map((c): [string, string] => ['ui:issue:nothingcounts', c.name]);
     case 'who': {
-      const out: [string, string][] = state.cohortid ? [] : [['ui:nocohort', '']];
+      const out: [string, string][] = hasWho(state) ? [] : [[state.people ? 'ui:who:needpeople' : 'ui:nocohort', '']];
       for (const c of state.courses) {
         const d = state.dates[c.id];
         if (d?.starts && d.ends && d.ends <= d.starts) out.push(['ui:wz:dates', c.name]);
@@ -63,8 +68,8 @@ export const blockers = (state: WizardState, screen: Screen): [string, string][]
 export const wizardFlow = (base: Flow, state: WizardState): Flow => {
   const settings: Record<string, unknown> = { ...base.settings, shape: state.shape };
   delete settings['finished'];
-  let flow: Flow = { ...base, name: state.name.trim(), cohortid: state.cohortid, mode: 'guided', settings, steps: [],
-    accesspolicy: state.policy };
+  let flow: Flow = { ...base, name: state.name.trim(), cohortid: state.cohortid, people: state.people, mode: 'guided', settings,
+    steps: [], accesspolicy: state.policy };
   state.courses.forEach((course, i) => {
     const key = `course:${course.id}`;
     const finished = { ...(state.rules[course.id] ?? defaultRule(course)) };

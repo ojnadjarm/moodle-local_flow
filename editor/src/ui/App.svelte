@@ -14,6 +14,7 @@
   import { pageName } from '../gateway/page';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
+  import { pathKey } from '../model/keys';
   import { inferMode, orderState } from '../model/mode';
   import { quickStart, type QuickStart } from '../model/quickstarts';
   import { saveState } from '../model/save';
@@ -43,6 +44,8 @@
   let notice = $state('');
   let wizard = $state(false);
   let saved = $state(false);
+  let removed = $state('');
+  let undoButton = $state<HTMLButtonElement>();
 
   const readonly = $derived(config.readonly || (loaded?.readonly ?? false));
   const path = $derived(config.scope === 'path');
@@ -79,8 +82,13 @@
     store.dispatch(cmd);
     edits = store.dirty ? edits + 1 : 0;
     saved = false;
+    removed = '';
   };
-  const undo = (): void => { store?.undo(); edits = store?.dirty ? Math.max(1, edits - 1) : 0; };
+  const undo = (): void => {
+    store?.undo();
+    edits = store?.dirty ? Math.max(1, edits - 1) : 0;
+    if (removed) { removed = ''; notice = ''; }
+  };
   const redo = (): void => { store?.redo(); edits = store?.dirty ? edits + 1 : 0; };
 
   const announce = (text: string): void => { live = ''; queueMicrotask(() => (live = text)); };
@@ -111,23 +119,26 @@
   });
   const turningoff = $derived(!path && order === 'none' && loaded?.flow.mode === 'guided');
   const renamed = $derived(path && !!flow && flow.name !== loaded?.flow.name);
-  const applicable = $derived(turningoff || renamed || (writes ?? []).some((w) => !w.conflict && !w.refused));
+  const repeople = $derived(path && !!flow && JSON.stringify(flow.people ?? null) !== JSON.stringify(loaded?.flow.people ?? null));
+  const applicable = $derived(turningoff || renamed || repeople || (writes ?? []).some((w) => !w.conflict && !w.refused));
   const pending = $derived(edits > 0 || (!!flow && flow.steps.some((s) => s.needsupdate)));
   const saving = $derived(saveState({ pending, issues: issues.length, busy, readonly }));
   const apply = async (): Promise<void> => {
     if (!flow || !writes) return;
     const count = writes.filter((w) => !w.conflict && !w.refused).length;
-    const text = turningoff ? 'ui:turnoff' : count === 0 ? 'ui:renameonly' : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
+    const text = turningoff ? 'ui:turnoff' : count === 0 ? (repeople ? 'ui:peopleonly' : 'ui:renameonly')
+      : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
     const lose = writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0);
     if (!(await confirm(t('ui:confirmtitle'), t(text, count) + (lose ? ` ${t('ui:lose', lose)}.` : ''), t('ui:apply')))) return;
     const sent = wanted(flow);
+    const peopleonly = repeople;
     await run(async () => {
       const result = await gateway.apply(config.scope, config.id, sent);
       sheet = '';
       await reload();
       saved = true;
       const skipped = result.skipped.length ? ` ${t('ui:skippedn', result.skipped.join(', '))}` : '';
-      if (!result.applied.length && count === 0) return t('ui:renamed') + skipped;
+      if (!result.applied.length && count === 0) return t(peopleonly ? 'ui:peoplesaved' : 'ui:renamed') + skipped;
       return t(result.applied.length === 1 ? 'ui:appliedone' : 'ui:applied', result.applied.length) + skipped;
     });
   };
@@ -187,9 +198,23 @@
       needsupdate: false, sortorder: flow.steps.length } });
   };
   const removeCourse = (key: string): void => {
+    const name = list.find((r) => r.key === key)?.name ?? key;
     dispatch({ type: 'remove', key });
     selected = '';
+    removed = key;
+    notice = t('ui:removed', name);
+    announce(notice);
+    queueMicrotask(() => undoButton?.focus());
   };
+  const undoRemove = (): void => {
+    const key = removed;
+    undo();
+    removed = '';
+    notice = '';
+    select(key);
+  };
+  const back = (): void => select('');
+  const edgeSelected = (): boolean => !!document.querySelector('.lf-canvas .svelte-flow__edge.selected');
 
   const onkeydown = (e: KeyboardEvent): void => {
     const target = e.target as HTMLElement;
@@ -204,6 +229,16 @@
     if (e.key === '?' && !sheet && !['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) && !target.isContentEditable) {
       e.preventDefault();
       sheet = 'help';
+      return;
+    }
+    const inside = target === document.body || !!target.closest?.('.lf-app');
+    const action = path && !sheet && inside ? pathKey(e, target, selected) : null;
+    if (action === 'remove' && !readonly && !edgeSelected()) {
+      e.preventDefault();
+      removeCourse(selected);
+    } else if (action === 'back') {
+      e.preventDefault();
+      back();
     }
   };
 
@@ -252,11 +287,15 @@
         {#if fresh}<button type="button" class="lf-linkbtn" onclick={() => (sheet = 'help')}>{t('ui:help:hint')}</button>{/if}
       </p>
     {/if}
-    {#if notice}<p class="lf-notice" role="status">{notice}</p>{/if}
+    {#if notice}<p class="lf-notice" role="status">{notice}
+      {#if removed}<button type="button" class="lf-linkbtn" bind:this={undoButton} title={t('ui:undo')} onclick={undoRemove}>{t('ui:undoremove')}</button>{/if}
+    </p>{/if}
     <div class="lf-body">
       <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')}>
         {#if path}
-          <button type="button" class="lf-settingsrow" aria-current={selected === '' ? 'true' : undefined} onclick={() => select('')}>{t('ui:pathsettings')}</button>
+          <button type="button" class="lf-settingsrow" aria-current={selected === '' ? 'true' : undefined}
+            title={selected === '' ? undefined : t('ui:backtosettings:key')} aria-keyshortcuts={selected === '' ? undefined : 'Escape'}
+            onclick={back}>{#if selected !== ''}<Icon name="left" />{/if}{t('ui:pathsettings')}</button>
         {/if}
         <StepList rows={list} {selected} {path} {readonly} onselect={select} onmove={move} />
         {#if path && !readonly}
@@ -268,10 +307,10 @@
       </section>
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
         {#if path && selected === ''}
-          <PathSettings {loaded} {flow} {readonly} {dispatch} />
+          <PathSettings {loaded} {flow} {readonly} {dispatch} {gateway} />
         {:else}
           <Inspector {loaded} {flow} {selected} {issues} {conflicts} {readonly} {dispatch} wwwroot={config.wwwroot}
-            onremove={path ? removeCourse : undefined} />
+            onremove={path ? removeCourse : undefined} onback={path ? back : undefined} />
         {/if}
       </aside>
     </div>
