@@ -27,6 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 $string['courseflow'] = 'Course flow';
 $string['error:criterialocked'] = 'Learners already have progress in this course, so what finishes it cannot change.';
 $string['error:cycle'] = 'These steps wait for each other in a circle, so none of them could ever open.';
+$string['error:notinpath'] = 'You are not taking this path.';
 $string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
 $string['event:flow_applied'] = 'Flow applied';
 $string['event:flow_undone'] = 'Flow change undone';
@@ -44,6 +45,8 @@ $string['privacy:metadata:local_flow_revision'] = 'Changes applied to Moodle by 
 $string['privacy:metadata:local_flow_revision:summary'] = 'What the change did, in plain words.';
 $string['privacy:metadata:local_flow_revision:timecreated'] = 'When the change was applied.';
 $string['privacy:metadata:local_flow_revision:userid'] = 'The user who applied or undid the change.';
+$string['reason:after'] = 'After {$a} is finished';
+$string['reason:starts'] = 'Starts {$a}';
 $string['refused:locked'] = 'Learners already have progress here, so what finishes the course stays as it is.';
 $string['refused:noactivities'] = 'No activity counts, so the course could never be finished.';
 $string['restrictionsoff'] = 'Locking steps is turned off on this site, so the flow is read-only. Ask your site administrator to turn on "Restrict access".';

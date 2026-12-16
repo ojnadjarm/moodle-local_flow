@@ -1,0 +1,141 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * A learner's paths read from core.
+ *
+ * @package    local_flow
+ * @copyright  2026 Oscar Nadjar <oscar.nadjar@gmail.com>
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace local_flow\path;
+
+use local_flow\model\flow;
+use local_flow\model\gate;
+use local_flow\store\flow_repository;
+
+/**
+ * Who takes a path and what each learner sees of it.
+ */
+final class path_reader {
+    /**
+     * Builds the reader.
+     *
+     * @param flow_repository $repository Flow tables
+     * @param path_state $state State rules
+     */
+    public function __construct(
+        /** @var flow_repository Flow tables. */
+        private readonly flow_repository $repository = new flow_repository(),
+        /** @var path_state State rules. */
+        private readonly path_state $state = new path_state(),
+    ) {
+    }
+
+    /**
+     * Whether a user takes a path: in its group of people, or enrolled in one of its courses.
+     *
+     * @param flow $path Path
+     * @param int $userid User id
+     * @return bool
+     */
+    public function member(flow $path, int $userid): bool {
+        global $CFG;
+        require_once($CFG->dirroot . '/cohort/lib.php');
+        if ($path->cohortid && cohort_is_member($path->cohortid, $userid)) {
+            return true;
+        }
+        foreach ($path->steps() as $step) {
+            $context = \context_course::instance($step->instanceid, IGNORE_MISSING);
+            if ($context && is_enrolled($context, $userid, '', true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Paths a user takes, by name.
+     *
+     * @param int $userid User id
+     * @return flow[]
+     */
+    public function for_user(int $userid): array {
+        return array_values(array_filter($this->repository->paths(), fn(flow $p) => $this->member($p, $userid)));
+    }
+
+    /**
+     * The path as a learner sees it; courses the user cannot see are left out.
+     *
+     * @param flow $path Path
+     * @param int $userid User id
+     * @return array
+     */
+    public function graph(flow $path, int $userid): array {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/completionlib.php');
+        $courses = [];
+        foreach ($path->steps() as $step) {
+            $course = $DB->get_record('course', ['id' => $step->instanceid]);
+            if (!$course) {
+                continue;
+            }
+            $context = \context_course::instance($course->id);
+            if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context, $userid)) {
+                continue;
+            }
+            $courses[$course->id] = $course;
+        }
+        $done = array_map(fn($c) => (new \completion_info($c))->is_course_complete($userid), $courses);
+        $names = array_map(fn($c) => format_string($c->fullname, true, ['context' => \context_course::instance($c->id)]), $courses);
+        $states = $this->state->states($path, $done, $names, $userid, time());
+        $steps = [];
+        $order = 0;
+        $enforced = false;
+        foreach ($path->steps() as $step) {
+            $course = $courses[$step->instanceid] ?? null;
+            if (!$course) {
+                continue;
+            }
+            $state = $states[$course->id];
+            $enforced = $enforced || $state['enforced'];
+            $starts = $step->gates_of(gate::STARTS)[0]->time ?? null;
+            $ends = $step->gates_of(gate::ENDS)[0]->time ?? null;
+            $image = \core_course\external\course_summary_exporter::get_course_image($course);
+            $steps[] = [
+                'courseid' => (int) $course->id, 'name' => $names[$course->id], 'image' => $image ?: '',
+                'url' => (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
+                'order' => $order++, 'x' => $step->x, 'y' => $step->y, 'state' => $state['state'],
+                'reason' => $state['reason'], 'enforced' => $state['enforced'], 'starts' => $starts, 'ends' => $ends,
+                'progress' => $done[$course->id] ? 100 : (int) round(
+                    (float) \core_completion\progress::get_course_progress_percentage($course, $userid)
+                ),
+                'enrolled' => is_enrolled(\context_course::instance($course->id), $userid, '', true),
+            ];
+        }
+        $edges = [];
+        foreach ($path->edges() as $edge) {
+            [, $from] = explode(':', $edge->from);
+            [, $to] = explode(':', $edge->to);
+            if (isset($courses[$from], $courses[$to])) {
+                $edges[] = ['from' => (int) $from, 'to' => (int) $to, 'kind' => $edge->kind];
+            }
+        }
+        return ['id' => $path->id, 'name' => format_string($path->name), 'enforced' => $enforced, 'steps' => $steps,
+            'edges' => $edges];
+    }
+}
