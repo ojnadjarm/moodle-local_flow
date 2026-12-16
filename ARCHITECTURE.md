@@ -50,3 +50,11 @@ Repository · Command (editor edits, server undo) · Unit of Work (applier) · F
 ```
 
 Callers check `class_exists(\local_flow\api::class)`; no plugin declares a dependency.
+
+## Editor library decision (P2 spike, 2026-12-16)
+
+**Svelte Flow** (@xyflow/svelte 2.1, Svelte 5.61, dagre 3.1): 40 dagre-laid nodes, minified ES bundle 94 KB gz (+3 KB CSS)
+vs React Flow 13.1 + React 19.3 at 168 KB gz for the same page. Headless, keyboard only: Tab focuses cards, Enter selects,
+arrows move (10 px per press), and "C" on a card, Tab to another, Enter connects (aria-live announces it); 0 page errors.
+Loaded by an AMD boot module that injects the ES module bundle (Vite app build with `preserveEntrySignatures`, not lib mode,
+which skips whitespace minification). React Flow stays the fallback; nothing in the spike needed it.
