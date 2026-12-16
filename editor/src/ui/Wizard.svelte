@@ -14,7 +14,7 @@
   import type { Loaded, PlannedWrite } from '../model/types';
   import { SCREENS, addCourse, blockers, moveCourse, startWizard, wizardFlow, type Shape } from '../model/wizard';
   import { defaultRule } from '../model/finished';
-  import { day, health } from './viewmodel';
+  import { day, health, losing } from './viewmodel';
   import { untrack } from 'svelte';
   import { t } from '../strings';
 
@@ -70,8 +70,8 @@
     if (!tried) review();
   };
   const apply = async (): Promise<void> => {
-    const losing = writes ? writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0) : lose;
-    const question = t('ui:wz:confirm', wz.courses.length) + (losing ? ` ${t('ui:lose', losing)}.` : '');
+    const lost = writes ? writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0) : lose;
+    const question = t(wz.courses.length === 1 ? 'ui:wz:confirmone' : 'ui:wz:confirm', wz.courses.length) + (lost ? ` ${losing(lost)}.` : '');
     if (!(await confirm(t('ui:confirmtitle'), question, t('ui:apply')))) return;
     busy = true;
     try {

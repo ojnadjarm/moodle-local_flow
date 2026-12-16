@@ -51,9 +51,10 @@ class paths_page implements renderable, templatable {
         $list = new \moodle_url('/local/flow/paths.php', ['contextid' => $this->context->id]);
         $paths = [];
         foreach ($this->paths as $path) {
+            $courses = count($path->steps());
             $paths[] = [
                 'name' => format_string($path->name),
-                'courses' => get_string('coursescount', 'local_flow', count($path->steps())),
+                'courses' => get_string($courses === 1 ? 'coursescountone' : 'coursescount', 'local_flow', $courses),
                 'needsupdate' => $path->needsupdate,
                 'openurl' => (new \moodle_url('/local/flow/path.php', ['id' => $path->id]))->out(false),
                 'deleteurl' => (new \moodle_url($list, ['action' => 'delete', 'id' => $path->id]))->out(false),

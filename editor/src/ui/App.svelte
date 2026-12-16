@@ -26,7 +26,7 @@
   import { stepOf } from '../model/graph';
   import { validate } from '../model/validate';
   import type { EditorConfig } from '../main';
-  import { conflictKeys, iconOf, nameOf, rows } from './viewmodel';
+  import { conflictKeys, iconOf, losing, nameOf, rows } from './viewmodel';
   import { t } from '../strings';
 
   let { config, gateway, confirm = moodleConfirm }: { config: EditorConfig; gateway: FlowGateway; confirm?: Confirm } = $props();
@@ -133,7 +133,7 @@
     const text = turningoff ? 'ui:turnoff' : count === 0 ? (repeople ? 'ui:peopleonly' : 'ui:renameonly')
       : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
     const lose = writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0);
-    if (!(await confirm(t('ui:confirmtitle'), t(text, count) + (lose ? ` ${t('ui:lose', lose)}.` : ''), t('ui:apply')))) return;
+    if (!(await confirm(t('ui:confirmtitle'), t(text, count) + (lose ? ` ${losing(lose)}.` : ''), t('ui:apply')))) return;
     const sent = wanted(flow);
     const peopleonly = repeople;
     await run(async () => {

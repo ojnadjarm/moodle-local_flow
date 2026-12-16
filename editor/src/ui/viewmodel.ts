@@ -85,13 +85,21 @@ export const groupName = (loaded: Loaded, gate: Gate): string => {
   return `“${list?.find((g) => g.id === gate.targetid)?.name ?? '?'}”`;
 };
 
+/** How many learners lose access, e.g. "1 learner loses access for now". */
+export const losing = (n: number, sampled = false): string =>
+  t(sampled ? (n === 1 ? 'ui:losesampledone' : 'ui:losesampled') : n === 1 ? 'ui:loseone' : 'ui:lose', n);
+
+/** How many learners get access, e.g. "About 3 learners get access". */
+export const gaining = (n: number, sampled = false): string =>
+  t(sampled ? (n === 1 ? 'ui:gainsampledone' : 'ui:gainsampled') : n === 1 ? 'ui:gainone' : 'ui:gain', n);
+
 /** A course's completion in Moodle in one line, e.g. "Course completion is set · 3 of 5 activities have completion conditions". */
 export const health = (course: CourseInfo | undefined): string => {
   if (!course) return '';
   const h = course.health;
   if (!h.enabled) return t('ui:health:off');
   const activities = !h.activities ? t('ui:health:empty')
-    : h.markable ? t('ui:health:ok', { all: h.activities, markable: h.markable }) : t('ui:health:none', h.activities);
+    : h.markable ? t('ui:health:ok', { all: h.activities, markable: h.markable }) : t(h.activities === 1 ? 'ui:health:noneone' : 'ui:health:none', h.activities);
   return h.criteria ? `${t('ui:health:criteria')} · ${activities}` : activities;
 };
 

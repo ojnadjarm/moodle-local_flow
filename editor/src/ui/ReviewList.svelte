@@ -1,7 +1,7 @@
 <script lang="ts">
   import ActivityIcon from './ActivityIcon.svelte';
   import type { Loaded, PlannedWrite, Scope } from '../model/types';
-  import { iconOf } from './viewmodel';
+  import { gaining, iconOf, losing } from './viewmodel';
   import { t } from '../strings';
 
   let { writes, scope, loaded, turningoff }: { writes: PlannedWrite[]; scope: Scope; loaded: Loaded; turningoff: boolean } = $props();
@@ -23,7 +23,7 @@
 {:else}
   <p class="lf-review__sum">
     <strong>{t(count === 1 ? 'ui:reviewone' : 'ui:reviewcount', count)}</strong>
-    {#if lose}<span class="lf-review__lose">{t('ui:lose', lose)}</span>{/if}
+    {#if lose}<span class="lf-review__lose">{losing(lose)}</span>{/if}
   </p>
   {#each groups as group (group.name)}
     {#if group.name}<h3 class="lf-review__group">{group.name}</h3>{/if}
@@ -42,8 +42,8 @@
           {:else if w.refused}
             <p class="lf-change__warn">{w.refused}</p>
           {:else}
-            {#if w.lose}<p class="lf-review__lose">{t(w.sampled ? 'ui:losesampled' : 'ui:lose', w.lose)}</p>{/if}
-            {#if w.gain}<p class="lf-help">{t(w.sampled ? 'ui:gainsampled' : 'ui:gain', w.gain)}</p>{/if}
+            {#if w.lose}<p class="lf-review__lose">{losing(w.lose, w.sampled)}</p>{/if}
+            {#if w.gain}<p class="lf-help">{gaining(w.gain, w.sampled)}</p>{/if}
           {/if}
         </li>
       {/each}
