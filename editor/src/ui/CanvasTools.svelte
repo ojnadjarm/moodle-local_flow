@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Panel, useNodesInitialized, useSvelteFlow } from '@xyflow/svelte';
   import Icon from './Icon.svelte';
+  import { startZoom } from '../model/layout';
   import { t } from '../strings';
 
   let { ontidy, readonly, width }: { ontidy: () => void; readonly: boolean; width: () => number } = $props();
@@ -21,7 +22,8 @@
     if (zoom >= MIN_READABLE) {
       void fitView({ padding: 0.15, maxZoom: 1 });
     } else {
-      void setViewport({ x: 24 - box.x * MIN_READABLE, y: 64 - box.y * MIN_READABLE, zoom: MIN_READABLE });
+      const at = startZoom(nodes.map((n) => ({ x: n.position.x, width: n.measured?.width ?? 0 })), width(), MIN_READABLE);
+      void setViewport({ x: 24 - box.x * at, y: 64 - box.y * at, zoom: at });
     }
   };
 

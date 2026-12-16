@@ -112,7 +112,7 @@
   const turningoff = $derived(!path && order === 'none' && loaded?.flow.mode === 'guided');
   const renamed = $derived(path && !!flow && flow.name !== loaded?.flow.name);
   const applicable = $derived(turningoff || renamed || (writes ?? []).some((w) => !w.conflict && !w.refused));
-  const pending = $derived(edits > 0 || turningoff || (!!flow && flow.steps.some((s) => s.needsupdate)));
+  const pending = $derived(edits > 0 || (!!flow && flow.steps.some((s) => s.needsupdate)));
   const saving = $derived(saveState({ pending, issues: issues.length, busy, readonly }));
   const apply = async (): Promise<void> => {
     if (!flow || !writes) return;
