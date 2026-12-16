@@ -24,6 +24,13 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$string['pluginname'] = 'Path flow';
-$string['privacy:metadata'] = 'The Path flow plugin does not store any personal data.';
 $string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
+$string['pluginname'] = 'Path flow';
+$string['privacy:metadata:local_flow'] = 'Course flows and paths.';
+$string['privacy:metadata:local_flow:name'] = 'The name of the flow or path.';
+$string['privacy:metadata:local_flow:timemodified'] = 'When the flow was last changed.';
+$string['privacy:metadata:local_flow:usermodified'] = 'The user who last changed the flow.';
+$string['privacy:metadata:local_flow_revision'] = 'Changes applied to Moodle by a flow, kept for undo and history.';
+$string['privacy:metadata:local_flow_revision:summary'] = 'What the change did, in plain words.';
+$string['privacy:metadata:local_flow_revision:timecreated'] = 'When the change was applied.';
+$string['privacy:metadata:local_flow_revision:userid'] = 'The user who applied or undid the change.';
