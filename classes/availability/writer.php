@@ -119,7 +119,7 @@ final class writer {
     }
 
     /**
-     * One completion leaf per tracked activity of a section.
+     * One completion leaf per tracked activity of a section; none when nothing there is tracked.
      *
      * @param gate $gate After gate
      * @param int $sectionid Section id
@@ -128,9 +128,6 @@ final class writer {
      */
     private function section_leaves(gate $gate, int $sectionid, lookup $lookup): array {
         $cmids = $lookup->tracked_by_section()[$sectionid] ?? [];
-        if (!$cmids) {
-            throw new \moodle_exception('error:sectionnottracked', 'local_flow');
-        }
         return array_map(fn(int $cmid) => $this->leaf(
             gate::after([new source(source::CM, $cmid)]),
             new source(source::CM, $cmid),

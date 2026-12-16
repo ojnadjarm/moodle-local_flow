@@ -89,10 +89,14 @@ final class writer_test extends \advanced_testcase {
     }
 
     /**
-     * A section with nothing to mark done cannot be a source.
+     * A section with no tracked activity writes no condition, so it holds nothing back.
      */
-    public function test_untracked_section_refused(): void {
-        $this->expectException(\moodle_exception::class);
-        (new writer())->write([gate::after([new source(source::SECTION, 9)])], new array_lookup([], [], [9 => []]));
+    public function test_untracked_section_writes_nothing(): void {
+        $lookup = new array_lookup([], [], [9 => []]);
+        $this->assertNull((new writer())->write([gate::after([new source(source::SECTION, 9)])], $lookup));
+        $this->assertSame(
+            '{"op":"&","c":[{"type":"date","d":">=","t":100}],"showc":[true]}',
+            (new writer())->write([gate::opens(100), gate::after([new source(source::SECTION, 9)])], $lookup)
+        );
     }
 }

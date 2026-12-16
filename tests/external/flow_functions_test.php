@@ -112,9 +112,10 @@ final class flow_functions_test extends \core_external\tests\externallib_testcas
     }
 
     /**
-     * A section nobody can mark done is refused with its reason; the activity's completion is never changed.
+     * A section with no tracked activity holds nothing back: apply writes no condition, the link stays in the flow,
+     * and completion settings are never changed.
      */
-    public function test_untracked_activity_left_alone(): void {
+    public function test_untracked_section_holds_nothing_back(): void {
         global $DB;
         [$course, $page, $other, $port, $teacher] = $this->setup_course();
         $this->setUser($teacher);
@@ -126,17 +127,13 @@ final class flow_functions_test extends \core_external\tests\externallib_testcas
                 $flow['steps'][$i]['gates'] = [['type' => 'after', 'show' => true, 'mode' => 'done',
                     'sources' => [['kind' => 'section', 'id' => $sectionid]]]];
             }
-            if ($step['kind'] === 'cm' && $step['instanceid'] == $other->cmid) {
-                $flow['steps'][$i]['settings'] = ['track' => true];
-            }
         }
-        try {
-            apply_flow::execute('course', $course->id, json_encode($flow));
-            $this->fail('Applied a section nobody can finish');
-        } catch (\moodle_exception $e) {
-            $this->assertSame('error:sectionnottracked', $e->errorcode);
-        }
+        apply_flow::execute('course', $course->id, json_encode($flow));
+        $this->assertNull($port->current('cm:' . $page->cmid));
         $this->assertEquals(COMPLETION_TRACKING_NONE, $DB->get_field('course_modules', 'completion', ['id' => $other->cmid]));
+        $steps = json_decode(get_flow::execute('course', $course->id)['json'], true)['flow']['steps'];
+        $step = array_values(array_filter($steps, fn($s) => $s['kind'] === 'cm' && $s['instanceid'] == $page->cmid))[0];
+        $this->assertSame('section:' . $sectionid, $step['gates'][0]['sources'][0]['kind'] . ':' . $step['gates'][0]['sources'][0]['id']);
     }
 
     /**

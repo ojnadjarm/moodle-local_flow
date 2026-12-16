@@ -62,7 +62,7 @@ final class compiler_test extends \advanced_testcase {
         foreach ($compiler->compile($flow, $compilewith) as $key => $gates) {
             $json[$key] = (new writer())->write($gates, $compilewith);
         }
-        $stored = array_map(fn(step $s) => compiler::meanings($s), $flow->steps());
+        $stored = array_map(fn(step $s) => compiler::meanings($s) + compiler::section_links($s, $compilewith), $flow->steps());
         return $compiler->decompile($json, $stored, $readwith);
     }
 
@@ -92,6 +92,49 @@ final class compiler_test extends \advanced_testcase {
         ]);
         $back = $this->round($flow, $this->lookup(), $this->lookup());
         $this->assertSame('section:200', $back['section:100']['gates'][0]->sources[0]->key());
+    }
+
+    /**
+     * A link from a section with no tracked activity writes nothing, reads back as the link, and is flagged once
+     * an activity there gains completion tracking.
+     */
+    public function test_empty_section_link_kept(): void {
+        $empty = new array_lookup([11, 12, 13, 21], [], [100 => [11, 12, 13], 200 => [21], 300 => []]);
+        $flow = new flow(flow::SCOPE_COURSE, [
+            new step(step::SECTION, 200, [gate::after([new source(source::SECTION, 300)], gate::DONE, null, false)]),
+        ]);
+        $this->assertNull((new writer())->write((new compiler())->compile($flow, $empty)['section:200'], $empty));
+        $back = $this->round($flow, $empty, $empty);
+        $this->assertSame('section:300', $back['section:200']['gates'][0]->sources[0]->key());
+        $this->assertFalse($back['section:200']['gates'][0]->show);
+        $this->assertFalse($back['section:200']['needsupdate']);
+
+        $gained = new array_lookup([11, 12, 13, 21, 31], [], [100 => [11, 12, 13], 200 => [21], 300 => [31]]);
+        $back = $this->round($flow, $empty, $gained);
+        $this->assertSame('section:300', $back['section:200']['gates'][0]->sources[0]->key());
+        $this->assertTrue($back['section:200']['needsupdate']);
+    }
+
+    /**
+     * An activity that left the linked section's tracked ones (tracking off or deleted) drops out of the link.
+     */
+    public function test_section_link_follows_activities(): void {
+        $flow = new flow(flow::SCOPE_COURSE, [
+            new step(step::SECTION, 200, [
+                gate::after([new source(source::SECTION, 100)]),
+                gate::after([new source(source::CM, 21)]),
+            ]),
+        ]);
+        $untracked = new array_lookup([11, 12, 13, 21], [], [100 => [11, 12], 200 => [21]]);
+        $deleted = new array_lookup([11, 12, 21], [], [100 => [11, 12], 200 => [21]]);
+        foreach ([$untracked, $deleted] as $after) {
+            $back = $this->round($flow, $this->lookup(), $after);
+            $this->assertSame(['section:100', 'cm:21'], array_map(
+                fn($g) => $g->sources[0]->key(),
+                $back['section:200']['gates']
+            ));
+            $this->assertTrue($back['section:200']['needsupdate']);
+        }
     }
 
     /**

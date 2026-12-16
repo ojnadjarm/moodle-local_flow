@@ -37,6 +37,9 @@ final class compiler {
     /** @var string Meaning key for a date relative to the course start. */
     public const COURSESTART = 'coursestart';
 
+    /** @var int Core COMPLETION_COMPLETE. */
+    private const COMPLETE = 1;
+
     /** @var int Seconds per day. */
     private const DAY = 86400;
 
@@ -91,6 +94,25 @@ final class compiler {
     }
 
     /**
+     * Settings that let a step's "after section" links follow the section's activities: the tracked activities each
+     * link was written with, and whether it hides the step.
+     *
+     * @param step $step Step
+     * @param lookup $lookup Course facts
+     * @return array
+     */
+    public static function section_links(step $step, lookup $lookup): array {
+        $links = [];
+        foreach ($step->gates_of(gate::AFTER) as $gate) {
+            if (count($gate->sources) === 1 && $gate->sources[0]->kind === source::SECTION) {
+                $id = $gate->sources[0]->id;
+                $links[$id] = ['cms' => $lookup->tracked_by_section()[$id] ?? [], 'show' => $gate->show];
+            }
+        }
+        return $links ? ['sectionlinks' => $links] : [];
+    }
+
+    /**
      * Steps' gates from what core holds, with the stored meanings.
      *
      * @param array $json Core JSON per target key
@@ -105,7 +127,10 @@ final class compiler {
         foreach ($json as $key => $value) {
             $settings = $stored[$key] ?? [];
             $gates = $reader->read($value, $lookup, $settings['sections'] ?? []);
+            [$gates, $pruned] = $this->prune($gates, $settings['sectionlinks'] ?? [], $lookup);
             [$gates, $needsupdate] = $this->relift($gates, $settings['sections'] ?? [], $lookup);
+            [$gates, $gained] = $this->restore_empty($gates, $settings['sectionlinks'] ?? [], $lookup);
+            $needsupdate = $needsupdate || $pruned || $gained;
             foreach ($gates as $i => $gate) {
                 $meaning = $settings['meanings'][$gate->type] ?? null;
                 if (!$meaning) {
@@ -120,6 +145,66 @@ final class compiler {
             $result[$key] = ['gates' => $gates, 'needsupdate' => $needsupdate];
         }
         return $this->lift_inorder($result, $lookup);
+    }
+
+    /**
+     * Drops the leaves of activities a section link was written with that are no longer tracked in that section.
+     *
+     * @param gate[] $gates Read gates
+     * @param array $links Stored section links
+     * @param lookup $lookup Course facts
+     * @return array{0: gate[], 1: bool}
+     */
+    private function prune(array $gates, array $links, lookup $lookup): array {
+        $tracked = $lookup->tracked_by_section();
+        $gone = [];
+        foreach ($links as $sectionid => $link) {
+            foreach (array_diff(array_map('intval', $link['cms'] ?? []), $tracked[$sectionid] ?? []) as $cmid) {
+                $gone[$cmid] = true;
+            }
+        }
+        $kept = array_values(array_filter($gates, fn(gate $g) => !isset($gone[self::leaf_cm($g)])));
+        return [$kept, count($kept) !== count($gates)];
+    }
+
+    /**
+     * The activity a single "done" completion leaf waits for, also when the activity is gone; 0 for other gates.
+     *
+     * @param gate $gate Gate
+     * @return int
+     */
+    private static function leaf_cm(gate $gate): int {
+        if ($gate->type === gate::BROKEN) {
+            $leaf = json_decode($gate->json);
+            return ($leaf->type ?? '') === 'completion' && (int) ($leaf->e ?? 0) === self::COMPLETE ? (int) $leaf->cm : 0;
+        }
+        if ($gate->type === gate::AFTER && $gate->mode === gate::DONE && count($gate->sources) === 1) {
+            return $gate->sources[0]->kind === source::CM ? $gate->sources[0]->id : 0;
+        }
+        return 0;
+    }
+
+    /**
+     * Links to sections that had no tracked activity when written hold no condition in core: they come back from
+     * the stored links, flagged when the section has tracked activities now.
+     *
+     * @param gate[] $gates Read gates
+     * @param array $links Stored section links
+     * @param lookup $lookup Course facts
+     * @return array{0: gate[], 1: bool}
+     */
+    private function restore_empty(array $gates, array $links, lookup $lookup): array {
+        $gained = false;
+        foreach ($links as $sectionid => $link) {
+            $found = array_filter($gates, fn(gate $g) => $g->type === gate::AFTER && count($g->sources) === 1
+                && $g->sources[0]->kind === source::SECTION && $g->sources[0]->id === (int) $sectionid);
+            if (!empty($link['cms']) || $found) {
+                continue;
+            }
+            $gates[] = gate::after([new source(source::SECTION, (int) $sectionid)], gate::DONE, null, (bool) ($link['show'] ?? true));
+            $gained = $gained || !empty($lookup->tracked_by_section()[$sectionid]);
+        }
+        return [$gates, $gained];
     }
 
     /**
