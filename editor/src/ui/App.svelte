@@ -1,10 +1,14 @@
 <script lang="ts">
   import Canvas from './Canvas.svelte';
+  import HistoryList from './HistoryList.svelte';
+  import ReviewList from './ReviewList.svelte';
+  import Sheet from './Sheet.svelte';
   import CourseSearch from './CourseSearch.svelte';
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
   import PathSettings from './PathSettings.svelte';
   import StepList from './StepList.svelte';
+  import { moodleConfirm, type Confirm } from '../gateway/confirm';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Command } from '../model/commands';
   import { FlowStore } from '../model/store';
@@ -15,7 +19,7 @@
   import { conflictKeys, rows } from './viewmodel';
   import { t } from '../strings';
 
-  let { config, gateway }: { config: EditorConfig; gateway: FlowGateway } = $props();
+  let { config, gateway, confirm = moodleConfirm }: { config: EditorConfig; gateway: FlowGateway; confirm?: Confirm } = $props();
   let loaded = $state<Loaded | null>(null);
   let flow = $state<Flow | null>(null);
   let store: FlowStore | null = null;
@@ -28,6 +32,9 @@
   let mapOpen = $state(false);
   let conflicts = $state<Set<string>>(new Set());
   let writes = $state<PlannedWrite[] | null>(null);
+  let sheet = $state<'' | 'review' | 'history'>('');
+  let busy = $state(false);
+  let notice = $state('');
 
   const readonly = $derived(config.readonly || (loaded?.readonly ?? false));
   const path = $derived(config.scope === 'path');
@@ -37,6 +44,9 @@
 
   const start = (l: Loaded): void => {
     loaded = l;
+    edits = 0;
+    writes = null;
+    conflicts = new Set();
     store = new FlowStore(l.flow);
     store.subscribe((f) => {
       flow = f;
@@ -60,14 +70,49 @@
 
   const announce = (text: string): void => { live = ''; queueMicrotask(() => (live = text)); };
 
-  const review = async (): Promise<void> => {
-    if (!flow) return;
+  const run = async (work: () => Promise<string>): Promise<void> => {
+    busy = true;
     try {
-      writes = await gateway.preview(config.scope, config.id, flow);
-      conflicts = conflictKeys(writes, flow.scope);
+      notice = await work();
+      announce(notice);
     } catch (e) {
-      error = (e as Error).message;
+      notice = (e as Error).message;
+      announce(notice);
+    } finally {
+      busy = false;
     }
+  };
+  const reload = async (): Promise<void> => start(await gateway.load(config.scope, config.id));
+
+  const review = (): Promise<void> => run(async () => {
+    if (!flow) return '';
+    writes = await gateway.preview(config.scope, config.id, flow);
+    conflicts = conflictKeys(writes, flow.scope);
+    sheet = 'review';
+    return '';
+  });
+  const turningoff = $derived(!path && flow?.mode === 'free' && loaded?.flow.mode === 'guided');
+  const applicable = $derived(turningoff || (writes ?? []).some((w) => !w.conflict && !w.refused));
+  const apply = async (): Promise<void> => {
+    if (!flow || !writes) return;
+    const count = writes.filter((w) => !w.conflict && !w.refused).length;
+    if (!(await confirm(t('ui:confirmtitle'), t(turningoff ? 'ui:turnoff' : count === 1 ? 'ui:confirmone' : 'ui:confirmtext', count), t('ui:apply')))) return;
+    const wanted = flow;
+    await run(async () => {
+      const result = await gateway.apply(config.scope, config.id, wanted);
+      sheet = '';
+      await reload();
+      const skipped = result.skipped.length ? ` ${t('ui:skippedn', result.skipped.join(', '))}` : '';
+      return t(result.applied.length === 1 ? 'ui:appliedone' : 'ui:applied', result.applied.length) + skipped;
+    });
+  };
+  const undoLast = async (): Promise<void> => {
+    if (!(await confirm(t('ui:undolast'), t('ui:undoconfirm'), t('ui:undolast')))) return;
+    await run(async () => {
+      await gateway.undo(config.scope, config.id);
+      await reload();
+      return t('ui:undone');
+    });
   };
 
   const select = (key: string): void => {
@@ -107,7 +152,7 @@
     <header class="lf-top">
       <div class="lf-top__title">
         <span class="lf-top__name">{flow.name}</span>
-        {#if edits > 0}<span class="lf-top__dirty">{t('ui:dirty', edits)}</span>{/if}
+        {#if edits > 0}<span class="lf-top__dirty">{t(edits === 1 ? 'ui:dirtyone' : 'ui:dirty', edits)}</span>{/if}
       </div>
       {#if !path}
         <div class="lf-seg" role="radiogroup" aria-label={t('ui:mode')}>
@@ -121,10 +166,13 @@
         <button type="button" class="lf-btn lf-maptoggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>{t(mapOpen ? 'ui:hidemap' : 'ui:showmap')}</button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:undo')} title={t('ui:undo')} disabled={!canUndo} onclick={undo}><Icon name="undo" /></button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:redo')} title={t('ui:redo')} disabled={!canRedo} onclick={redo}><Icon name="redo" /></button>
-        <button type="button" class="lf-btn lf-btn--primary" disabled={readonly || issues.length > 0} onclick={review}>{t('ui:review')}</button>
+        <button type="button" class="lf-btn lf-btn--quiet" disabled={busy || readonly || !loaded.canundo || edits > 0} onclick={undoLast}>{t('ui:undolast')}</button>
+        <button type="button" class="lf-btn lf-btn--quiet" onclick={() => (sheet = 'history')}>{t('ui:history')}</button>
+        <button type="button" class="lf-btn lf-btn--primary" disabled={busy || readonly || issues.length > 0} onclick={review}>{t('ui:review')}</button>
       </div>
     </header>
 
+    {#if notice}<p class="lf-notice" role="status">{notice}</p>{/if}
     <div class="lf-body">
       <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')}>
         {#if path}
@@ -149,6 +197,19 @@
         {/if}
       </aside>
     </div>
+    {#if sheet === 'review' && writes}
+      <Sheet title={t('ui:review')} onclose={() => (sheet = '')}>
+        <ReviewList {writes} scope={config.scope} {loaded} {turningoff} />
+        {#snippet footer()}
+          <button type="button" class="lf-btn" onclick={() => (sheet = '')}>{t('ui:cancel')}</button>
+          <button type="button" class="lf-btn lf-btn--primary" disabled={busy || !applicable} onclick={apply}>{t('ui:apply')}</button>
+        {/snippet}
+      </Sheet>
+    {:else if sheet === 'history'}
+      <Sheet title={t('ui:history')} onclose={() => (sheet = '')}>
+        <HistoryList history={loaded.history} />
+      </Sheet>
+    {/if}
     <p class="lf-sr" aria-live="polite">{live}</p>
   {/if}
 </div>

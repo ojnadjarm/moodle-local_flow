@@ -333,7 +333,8 @@ final class path_service {
         );
         $writes = $this->preview($wanted);
         $courses = count(array_unique(array_map(fn($w) => $w->courseid, $writes)));
-        $result = $applier->apply($wanted, $writes, $userid, get_string('summary:courses', 'local_flow', $courses));
+        $summary = get_string($courses === 1 ? 'summary:coursesone' : 'summary:courses', 'local_flow', $courses);
+        $result = $applier->apply($wanted, $writes, $userid, $summary);
         return ['revisionid' => $result['revisionid'], 'applied' => array_merge($removed['applied'], $result['applied']),
             'skipped' => array_merge($removed['skipped'], $result['skipped'])];
     }

@@ -153,7 +153,7 @@ final class course_flow_service {
             );
         }
         $writes = $this->preview($wanted);
-        $summary = get_string('summary:changed', 'local_flow', count($writes));
+        $summary = get_string(count($writes) === 1 ? 'summary:changedone' : 'summary:changed', 'local_flow', count($writes));
         $result = $applier->apply($wanted, $writes, $userid, $summary);
         return ['revisionid' => $result['revisionid'], 'applied' => $result['applied'], 'skipped' => $result['skipped']];
     }
