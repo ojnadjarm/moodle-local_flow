@@ -19,7 +19,7 @@
   import { t } from '../strings';
 
   let { loaded, gateway, id, confirm, ondone }: {
-    loaded: Loaded; gateway: FlowGateway; id: number; confirm: Confirm; ondone: (message: string) => void;
+    loaded: Loaded; gateway: FlowGateway; id: number; confirm: Confirm; ondone: (message: string, id: number) => void;
   } = $props();
 
   let wz = $state(untrack(() => startWizard(loaded)));
@@ -77,7 +77,7 @@
     try {
       const result = await gateway.apply('path', id, flow);
       writes = null;
-      ondone(t(result.applied.length === 1 ? 'ui:appliedone' : 'ui:applied', result.applied.length));
+      ondone(t(result.applied.length === 1 ? 'ui:appliedone' : 'ui:applied', result.applied.length), result.id ?? id);
     } catch (e) {
       failure = (e as Error).message;
     } finally {

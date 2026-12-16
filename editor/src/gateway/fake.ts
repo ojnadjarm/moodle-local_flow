@@ -15,14 +15,16 @@ export class FakeGateway implements FlowGateway {
     for (const loaded of seed) this.data.set(this.key(loaded.flow.scope, loaded.flow.scope === 'course' ? loaded.flow.courseid : loaded.flow.id), clone(loaded));
   }
 
-  async load(scope: Scope, id: number): Promise<Loaded> {
+  async load(scope: Scope, id: number, contextid = 0): Promise<Loaded> {
     this.calls.push(`load ${scope} ${id}`);
+    if (scope === 'path' && id === 0) return this.blank(contextid);
     return clone(this.get(scope, id));
   }
 
   async preview(scope: Scope, id: number, flow: Flow): Promise<PlannedWrite[]> {
     this.calls.push(`preview ${scope} ${id}`);
-    const stored = new Map(this.get(scope, id).flow.steps.map((s) => [stepKey(s), s]));
+    const base = scope === 'path' && id === 0 ? this.blank(flow.contextid) : this.get(scope, id);
+    const stored = new Map(base.flow.steps.map((s) => [stepKey(s), s]));
     return flow.steps
       .filter((s) => JSON.stringify(s.gates) !== JSON.stringify(stored.get(stepKey(s))?.gates ?? []))
       .map((s) => ({
@@ -34,6 +36,11 @@ export class FakeGateway implements FlowGateway {
 
   async apply(scope: Scope, id: number, flow: Flow): Promise<ApplyResult> {
     this.calls.push(`apply ${scope} ${id}`);
+    if (scope === 'path' && id === 0) {
+      id = this.nextId++;
+      flow = { ...flow, id };
+      this.data.set(this.key(scope, id), { ...this.blank(flow.contextid), flow: { ...this.blank(flow.contextid).flow, id } });
+    }
     const loaded = this.get(scope, id);
     const writes = await this.preview(scope, id, flow);
     const stack = this.undoStack.get(this.key(scope, id)) ?? [];
@@ -42,7 +49,7 @@ export class FakeGateway implements FlowGateway {
     loaded.flow = clone(flow);
     loaded.canundo = true;
     loaded.history.unshift({ id: this.nextId++, summary: `Changed ${writes.length} steps`, time: 0, undone: false });
-    return { revisionid: this.nextId, applied: writes.map((w) => w.label), skipped: [] };
+    return { id, revisionid: this.nextId, applied: writes.map((w) => w.label), skipped: [] };
   }
 
   async undo(scope: Scope, id: number): Promise<ApplyResult> {
@@ -82,6 +89,16 @@ export class FakeGateway implements FlowGateway {
     this.calls.push(`people ${pathid} ${query} ${courseid}`);
     const q = query.toLowerCase();
     return courseid ? this.people : this.people.filter((p) => q && p.name.toLowerCase().includes(q));
+  }
+
+  /** Paths stored so far. */
+  get paths(): number {
+    return [...this.data.keys()].filter((k) => k.startsWith('path:')).length;
+  }
+
+  private blank(contextid: number): Loaded {
+    return { flow: { id: 0, scope: 'path', contextid, courseid: 0, name: 'New path', mode: 'guided', accesspolicy: 'hidden', cohortid: 0,
+      settings: {}, needsupdate: false, steps: [], suggested: [] }, courses: [], cohorts: [], history: [], canundo: false, readonly: false };
   }
 
   private key(scope: Scope, id: number): string {

@@ -78,7 +78,7 @@
   };
 
   $effect(() => {
-    gateway.load(config.scope, config.id).then(start).catch((e: Error) => (error = e.message));
+    gateway.load(config.scope, config.id, config.contextid).then(start).catch((e: Error) => (error = e.message));
   });
 
   const dispatch = (cmd: Command): void => {
@@ -169,11 +169,14 @@
     });
   };
 
-  const wizardDone = async (message: string): Promise<void> => {
+  const wizardDone = async (message: string, id: number): Promise<void> => {
+    config.id = id;
     await reload();
     wizard = false;
     const url = new URL(window.location.href);
     url.searchParams.delete('wizard');
+    url.searchParams.delete('contextid');
+    url.searchParams.set('id', String(id));
     window.history.replaceState(null, '', url);
     notice = message;
     window.scrollTo({ top: 0 });

@@ -19,17 +19,22 @@ Feature: Managers keep the paths of courses
       | user     | role    | contextlevel | reference |
       | manager1 | manager | System       |           |
 
-  Scenario: A manager finds Paths, creates one and deletes it
+  Scenario: A manager finds Paths, leaves a new path unsaved, and deletes a saved one
     Given I log in as "manager1"
     When I navigate to "Courses > Paths" in site administration
     Then I should see "No paths yet"
     And I press "New path"
     And "[data-region='local-flow-editor']" "css_element" should exist
     And I am on the "local_flow > Paths" page
-    And I should see "Untitled path"
-    And I click on "Delete" "link" in the "Untitled path" "table_row"
-    And I press "Continue"
+    And I should see "No paths yet"
     And I should not see "Untitled path"
+    And the following "local_flow > paths" exist:
+      | name       | courses |
+      | Onboarding | C1      |
+    And I am on the "local_flow > Paths" page
+    And I click on "Delete" "link" in the "Onboarding" "table_row"
+    And I press "Continue"
+    And I should see "No paths yet"
 
   @javascript
   Scenario: A manager edits a saved path from the list, and a course's own flow from the path

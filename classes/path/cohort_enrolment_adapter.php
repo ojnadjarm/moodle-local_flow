@@ -28,6 +28,9 @@ namespace local_flow\path;
  * Enrols a cohort with core's cohort sync method.
  */
 final class cohort_enrolment_adapter implements enrolment_port {
+    /** @var string Name of the cohort a path will create. */
+    private string $pending = '';
+
     #[\Override]
     public function available(): bool {
         return enrol_is_enabled('cohort');
@@ -64,8 +67,13 @@ final class cohort_enrolment_adapter implements enrolment_port {
     public function cohort_name(int $cohortid): string {
         global $DB;
         if ($cohortid === path_cohort::PENDING) {
-            return get_string('who:pending', 'local_flow');
+            return format_string($this->pending);
         }
         return format_string((string) $DB->get_field('cohort', 'name', ['id' => $cohortid]));
+    }
+
+    #[\Override]
+    public function name_pending(string $name): void {
+        $this->pending = $name;
     }
 }

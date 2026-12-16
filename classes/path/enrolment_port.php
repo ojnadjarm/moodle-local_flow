@@ -66,4 +66,11 @@ interface enrolment_port {
      * @return string
      */
     public function cohort_name(int $cohortid): string;
+
+    /**
+     * Names the cohort a path will create when it is saved.
+     *
+     * @param string $name Its name, the path's name
+     */
+    public function name_pending(string $name): void;
 }

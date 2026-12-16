@@ -43,9 +43,10 @@ class search_people extends external_api {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'pathid' => new external_value(PARAM_INT, 'Path id'),
+            'pathid' => new external_value(PARAM_INT, 'Path id, 0 for a new path'),
             'query' => new external_value(PARAM_TEXT, 'Search words', VALUE_DEFAULT, ''),
             'courseid' => new external_value(PARAM_INT, 'Course whose learners to list, 0 to search', VALUE_DEFAULT, 0),
+            'contextid' => new external_value(PARAM_INT, 'Context of a new path (id 0)', VALUE_DEFAULT, 0),
         ]);
     }
 
@@ -55,14 +56,15 @@ class search_people extends external_api {
      * @param int $pathid Path id
      * @param string $query Search words
      * @param int $courseid Course id
+     * @param int $contextid Context of a new path
      * @return array
      */
-    public static function execute(int $pathid, string $query, int $courseid): array {
+    public static function execute(int $pathid, string $query, int $courseid, int $contextid = 0): array {
         $params = self::validate_parameters(
             self::execute_parameters(),
-            ['pathid' => $pathid, 'query' => $query, 'courseid' => $courseid]
+            ['pathid' => $pathid, 'query' => $query, 'courseid' => $courseid, 'contextid' => $contextid]
         );
-        self::validate_context(path_service::require_manage_path($params['pathid']));
+        self::validate_context(path_service::require_manage_path_or_new($params['pathid'], $params['contextid']));
         require_capability('moodle/cohort:assign', \context_system::instance());
         if ($params['courseid']) {
             return (new path_cohort())->learners($params['courseid']);

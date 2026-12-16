@@ -45,6 +45,7 @@ class apply_flow extends external_api {
             'scope' => new external_value(PARAM_ALPHA, 'course or path'),
             'id' => new external_value(PARAM_INT, 'Course id or path id'),
             'flow' => new external_value(PARAM_RAW, 'Wanted flow as JSON'),
+            'contextid' => new external_value(PARAM_INT, 'Context of a new path (id 0)', VALUE_DEFAULT, 0),
         ]);
     }
 
@@ -54,24 +55,29 @@ class apply_flow extends external_api {
      * @param string $scope course or path
      * @param int $id Course id or path id
      * @param string $flow Wanted flow JSON
+     * @param int $contextid Context of a new path
      * @return array
      */
-    public static function execute(string $scope, int $id, string $flow): array {
+    public static function execute(string $scope, int $id, string $flow, int $contextid = 0): array {
         global $USER;
-        $params = self::validate_parameters(self::execute_parameters(), ['scope' => $scope, 'id' => $id, 'flow' => $flow]);
+        $params = self::validate_parameters(
+            self::execute_parameters(),
+            ['scope' => $scope, 'id' => $id, 'flow' => $flow, 'contextid' => $contextid]
+        );
         $data = json_decode($params['flow'], true);
         if (!is_array($data)) {
             throw new \invalid_parameter_exception('flow is not JSON');
         }
         if ($params['scope'] === 'path') {
-            $context = path_service::require_manage_path($params['id']);
+            $context = path_service::require_manage_path_or_new($params['id'], $params['contextid']);
             self::validate_context($context);
             $service = new path_service();
             $people = null;
             if (is_array($data['people'] ?? null)) {
                 $people = array_map(fn($p) => (int) (is_array($p) ? ($p['id'] ?? 0) : $p), $data['people']);
             }
-            return structures::clean_result($service->apply($service->wanted($params['id'], $data), (int) $USER->id, $people));
+            $wanted = $service->wanted($params['id'], $data, $context);
+            return structures::clean_result($service->apply($wanted, (int) $USER->id, $people));
         } else {
             $context = course_flow_service::require_edit($params['id']);
             self::validate_context($context);

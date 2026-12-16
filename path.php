@@ -26,22 +26,24 @@ require_once(__DIR__ . '/../../config.php');
 
 use local_flow\service\path_service;
 
-$id = required_param('id', PARAM_INT);
+$id = optional_param('id', 0, PARAM_INT);
+$contextid = $id ? 0 : required_param('contextid', PARAM_INT);
 $wizard = optional_param('wizard', 0, PARAM_BOOL);
 require_login();
-$context = path_service::require_manage_path($id);
-$path = (new path_service())->get($id);
+$context = path_service::require_manage_path_or_new($id, $contextid);
 $listurl = new moodle_url('/local/flow/paths.php', ['contextid' => $context->id]);
 
-$PAGE->set_url(new moodle_url('/local/flow/path.php', ['id' => $id]));
+$PAGE->set_url(new moodle_url('/local/flow/path.php', $id ? ['id' => $id] : ['contextid' => $contextid, 'wizard' => 1]));
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('admin');
-$PAGE->set_title(get_string('pathtitle', 'local_flow', format_string($path->name)));
+$name = $id ? format_string((new path_service())->get($id)->name) : get_string('newpath', 'local_flow');
+$PAGE->set_title(get_string('pathtitle', 'local_flow', $name));
 $PAGE->set_heading(get_string('paths', 'local_flow'));
 navigation_node::override_active_url($listurl);
-$PAGE->navbar->add(format_string($path->name));
+$PAGE->navbar->add($name);
 
 echo $OUTPUT->header();
-$editor = new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false), 'wizard' => (bool) $wizard]);
+$editor = new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false),
+    'wizard' => $id ? (bool) $wizard : true, 'contextid' => $context->id]);
 echo $PAGE->get_renderer('local_flow')->render($editor);
 echo $OUTPUT->footer();

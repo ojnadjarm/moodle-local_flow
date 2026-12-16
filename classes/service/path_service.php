@@ -92,6 +92,17 @@ final class path_service {
     }
 
     /**
+     * Checks the user may manage a stored path, or with id 0 create one in a context.
+     *
+     * @param int $id Path id, 0 for a new path
+     * @param int $contextid Context of a new path
+     * @return \context
+     */
+    public static function require_manage_path_or_new(int $id, int $contextid): \context {
+        return $id ? self::require_manage_path($id) : self::require_manage(\context::instance_by_id($contextid));
+    }
+
+    /**
      * Saves a draft path: flow tables only, nothing in the courses changes.
      *
      * @param int $id Path id, 0 for new
@@ -178,14 +189,16 @@ final class path_service {
     }
 
     /**
-     * The path with each course's health, for the editor and the wizard.
+     * The path with each course's health, for the editor and the wizard; id 0 is a new path, not stored yet.
      *
      * @param int $id Path id
+     * @param \context|null $context Context of a new path
      * @return array
      */
-    public function load(int $id): array {
+    public function load(int $id, ?\context $context = null): array {
         global $CFG, $DB;
-        $path = $this->get($id);
+        $path = $id ? $this->get($id) : flow::from_array(['scope' => flow::SCOPE_PATH, 'contextid' => $context->id,
+            'name' => get_string('newpath', 'local_flow'), 'mode' => flow::MODE_GUIDED, 'accesspolicy' => gates::DEFAULT]);
         $courses = [];
         foreach ($path->steps() as $step) {
             $course = $DB->get_record('course', ['id' => $step->instanceid]);
@@ -237,26 +250,28 @@ final class path_service {
      * The wanted path from editor data, with server-owned fields from the stored path.
      * Picked people (data "people") stand for the path's own cohort, made on apply.
      *
-     * @param int $id Path id
+     * @param int $id Path id, 0 for a new path
      * @param array $data Editor data
+     * @param \context|null $context Context of a new path
      * @return flow
      */
-    public function wanted(int $id, array $data): flow {
+    public function wanted(int $id, array $data, ?\context $context = null): flow {
         global $DB;
-        $stored = $this->get($id);
+        $stored = $id ? $this->get($id) : null;
         $data['scope'] = flow::SCOPE_PATH;
         $data['steps'] = array_values(array_filter(
             (array) ($data['steps'] ?? []),
             fn($s) => ($s['kind'] ?? '') === step::COURSE && $DB->record_exists('course', ['id' => (int) ($s['instanceid'] ?? 0)])
         ));
         if (is_array($data['people'] ?? null)) {
-            $own = (new path_cohort())->find($stored->id);
+            $own = $stored ? (new path_cohort())->find($stored->id) : null;
             $data['cohortid'] = $own ? (int) $own->id : ($data['people'] ? path_cohort::PENDING : 0);
         }
         $wanted = flow::from_array($data);
         $steps = array_map(fn(step $s) => $s->with(['needsupdate' => false]), array_values($wanted->steps()));
-        return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $stored->id, 'contextid' => $stored->contextid,
-            'courseid' => 0, 'accesspolicy' => self::policy($data, $stored->accesspolicy), 'mode' => flow::MODE_GUIDED]);
+        return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $stored?->id ?? 0,
+            'contextid' => $stored?->contextid ?? $context->id, 'courseid' => 0,
+            'accesspolicy' => self::policy($data, $stored?->accesspolicy ?? gates::DEFAULT), 'mode' => flow::MODE_GUIDED]);
     }
 
     /**
@@ -322,6 +337,9 @@ final class path_service {
         if ($wanted->has_cycle()) {
             throw new \moodle_exception('error:cycle', 'local_flow');
         }
+        if ($wanted->cohortid === path_cohort::PENDING) {
+            $this->enrolment->name_pending($wanted->name ?: get_string('untitledpath', 'local_flow'));
+        }
         $writes = (new planner($this->writers))->plan($this->wants($wanted));
         return array_map(fn($w) => $w->kind === lock_instance::KIND ? $this->lock_impact($wanted, $w) : $w, $writes);
     }
@@ -344,15 +362,23 @@ final class path_service {
 
     /**
      * Saves and applies the path; courses taken out of it lose what the path wrote there.
+     * A new path (id 0) is stored first, all in one transaction.
      * With picked people, the path's own cohort is made or updated first and the path takes it.
      *
      * @param flow $wanted Wanted path
      * @param int $userid User
      * @param int[]|null $people Users of the path's own cohort, null when the path takes an existing cohort
-     * @return array{revisionid: int, applied: array, skipped: array}
+     * @return array{id: int, revisionid: int, applied: array, skipped: array}
      */
     public function apply(flow $wanted, int $userid, ?array $people = null): array {
+        global $DB;
         $this->check_courses($wanted);
+        $transaction = $wanted->id ? null : $DB->start_delegated_transaction();
+        if (!$wanted->id) {
+            $context = \context::instance_by_id($wanted->contextid);
+            $saved = $this->save(0, $context, $wanted->to_array(), $userid);
+            $wanted = $wanted->with(['id' => $saved->id, 'name' => $saved->name]);
+        }
         $cohorts = new path_cohort();
         if ($people !== null) {
             require_capability('moodle/cohort:manage', \context_system::instance());
@@ -372,7 +398,9 @@ final class path_service {
         $courses = count(array_unique(array_map(fn($w) => $w->courseid, $writes)));
         $summary = get_string($courses === 1 ? 'summary:coursesone' : 'summary:courses', 'local_flow', $courses);
         $result = $applier->apply($wanted, $writes, $userid, $summary);
-        return ['revisionid' => $result['revisionid'], 'applied' => array_merge($removed['applied'], $result['applied']),
+        $transaction?->allow_commit();
+        return ['id' => $wanted->id, 'revisionid' => $result['revisionid'],
+            'applied' => array_merge($removed['applied'], $result['applied']),
             'skipped' => array_merge($removed['skipped'], $result['skipped'])];
     }
 

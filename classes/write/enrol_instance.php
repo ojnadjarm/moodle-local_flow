@@ -25,6 +25,7 @@
 namespace local_flow\write;
 
 use local_flow\path\enrolment_port;
+use local_flow\path\path_cohort;
 
 /**
  * The cohorts enrolled in a course; the flow owns only the instances it created.
@@ -117,7 +118,9 @@ final class enrol_instance implements target_writer {
 
     #[\Override]
     public function describe(int $targetid, ?string $data): string {
-        $names = array_map(fn($id) => '“' . $this->port->cohort_name($id) . '”', array_keys(self::cohorts($data)));
+        $names = array_map(fn($id) => $id === path_cohort::PENDING
+            ? get_string('who:pending', 'local_flow', $this->port->cohort_name($id))
+            : '“' . $this->port->cohort_name($id) . '”', array_keys(self::cohorts($data)));
         if (!$names) {
             return get_string('words:nopeople', 'local_flow');
         }

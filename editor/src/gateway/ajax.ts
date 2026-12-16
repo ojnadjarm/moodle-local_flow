@@ -21,18 +21,19 @@ export class AjaxGateway implements FlowGateway {
     private readonly fetchFn: Fetch = (input, init) => fetch(input, init),
   ) {}
 
-  async load(scope: Scope, id: number): Promise<Loaded> {
-    const reply = await this.call<{ json: string }>('local_flow_get_flow', { scope, id });
+  async load(scope: Scope, id: number, contextid = 0): Promise<Loaded> {
+    const reply = await this.call<{ json: string }>('local_flow_get_flow', { scope, id, contextid });
     return JSON.parse(reply.json) as Loaded;
   }
 
   async preview(scope: Scope, id: number, flow: Flow): Promise<PlannedWrite[]> {
-    const reply = await this.call<{ writes: PlannedWrite[] }>('local_flow_preview_flow', { scope, id, flow: JSON.stringify(flow) });
+    const reply = await this.call<{ writes: PlannedWrite[] }>('local_flow_preview_flow', { scope, id, flow: JSON.stringify(flow),
+      contextid: flow.contextid });
     return reply.writes;
   }
 
   apply(scope: Scope, id: number, flow: Flow): Promise<ApplyResult> {
-    return this.call('local_flow_apply_flow', { scope, id, flow: JSON.stringify(flow) });
+    return this.call('local_flow_apply_flow', { scope, id, flow: JSON.stringify(flow), contextid: flow.contextid });
   }
 
   undo(scope: Scope, id: number): Promise<ApplyResult> {
@@ -51,8 +52,8 @@ export class AjaxGateway implements FlowGateway {
     return this.call('local_flow_search_courses', { query, contextid });
   }
 
-  searchPeople(pathid: number, query: string, courseid = 0): Promise<Person[]> {
-    return this.call('local_flow_search_people', { pathid, query, courseid });
+  searchPeople(pathid: number, query: string, courseid = 0, contextid = 0): Promise<Person[]> {
+    return this.call('local_flow_search_people', { pathid, query, courseid, contextid });
   }
 
   private async call<T>(methodname: string, args: Record<string, unknown>): Promise<T> {

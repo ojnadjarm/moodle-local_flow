@@ -43,7 +43,8 @@ class get_flow extends external_api {
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'scope' => new external_value(PARAM_ALPHA, 'course or path'),
-            'id' => new external_value(PARAM_INT, 'Course id or path id'),
+            'id' => new external_value(PARAM_INT, 'Course id or path id, 0 for a new path'),
+            'contextid' => new external_value(PARAM_INT, 'Context of a new path (id 0)', VALUE_DEFAULT, 0),
         ]);
     }
 
@@ -52,14 +53,18 @@ class get_flow extends external_api {
      *
      * @param string $scope course or path
      * @param int $id Course id or path id
+     * @param int $contextid Context of a new path
      * @return array
      */
-    public static function execute(string $scope, int $id): array {
-        ['scope' => $scope, 'id' => $id] = self::validate_parameters(self::execute_parameters(), ['scope' => $scope, 'id' => $id]);
+    public static function execute(string $scope, int $id, int $contextid = 0): array {
+        ['scope' => $scope, 'id' => $id, 'contextid' => $contextid] = self::validate_parameters(
+            self::execute_parameters(),
+            ['scope' => $scope, 'id' => $id, 'contextid' => $contextid]
+        );
         if ($scope === 'path') {
-            $context = path_service::require_manage_path($id);
+            $context = path_service::require_manage_path_or_new($id, $contextid);
             self::validate_context($context);
-            return ['json' => json_encode((new path_service())->load($id))];
+            return ['json' => json_encode((new path_service())->load($id, $context))];
         }
         $context = course_flow_service::require_edit($id);
         self::validate_context($context);

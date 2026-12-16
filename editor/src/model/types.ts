@@ -168,6 +168,8 @@ export interface PlannedWrite {
 }
 
 export interface ApplyResult {
+  /** Path id, set when a path was saved. */
+  id?: number;
   revisionid: number;
   applied: string[];
   skipped: string[];

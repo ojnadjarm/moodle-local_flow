@@ -25,7 +25,7 @@
     query = value;
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      found = value.trim() ? await gateway.searchPeople(pathid, value.trim()) : [];
+      found = value.trim() ? await gateway.searchPeople(pathid, value.trim(), 0, loaded.flow.contextid) : [];
       searched = value.trim() !== '';
     }, 250);
   };
@@ -37,7 +37,7 @@
   };
   const addCourse = async (): Promise<void> => {
     if (!from) return;
-    added = t('ui:who:added', add(await gateway.searchPeople(pathid, '', Number(from))));
+    added = t('ui:who:added', add(await gateway.searchPeople(pathid, '', Number(from), loaded.flow.contextid)));
     from = '';
   };
   const visible = $derived(found.filter((p) => !(people ?? []).some((x) => x.id === p.id)));

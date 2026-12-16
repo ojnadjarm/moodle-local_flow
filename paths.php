@@ -51,8 +51,7 @@ $PAGE->set_title(get_string('paths', 'local_flow'));
 $service = new path_service();
 
 if ($action === 'create' && confirm_sesskey()) {
-    $saved = $service->save(0, $context, [], (int) $USER->id);
-    redirect(new moodle_url('/local/flow/path.php', ['id' => $saved->id, 'wizard' => 1]));
+    redirect(new moodle_url('/local/flow/path.php', ['contextid' => $context->id, 'wizard' => 1]));
 }
 if ($action === 'delete' && $id) {
     $path = $service->get($id);

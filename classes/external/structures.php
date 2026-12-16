@@ -60,6 +60,7 @@ final class structures {
      */
     public static function result(): external_single_structure {
         return new external_single_structure([
+            'id' => new external_value(PARAM_INT, 'Path id, set when a path was saved', VALUE_OPTIONAL),
             'revisionid' => new external_value(PARAM_INT, 'Revision, 0 when nothing changed'),
             'applied' => new external_multiple_structure(new external_value(PARAM_TEXT, 'Changed target')),
             'skipped' => new external_multiple_structure(new external_value(PARAM_TEXT, 'Target changed in Moodle, left')),
@@ -73,7 +74,8 @@ final class structures {
      * @return array
      */
     public static function clean_result(array $result): array {
-        return ['revisionid' => (int) $result['revisionid'], 'applied' => array_map('strval', $result['applied']),
+        $clean = ['revisionid' => (int) $result['revisionid'], 'applied' => array_map('strval', $result['applied']),
             'skipped' => array_map('strval', $result['skipped'])];
+        return isset($result['id']) ? ['id' => (int) $result['id']] + $clean : $clean;
     }
 }
