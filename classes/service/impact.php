@@ -24,10 +24,8 @@
 
 namespace local_flow\service;
 
-use core_availability\info;
-use core_availability\info_module;
-use core_availability\info_section;
-use core_availability\tree;
+use local_flow\availability\preview_info_module;
+use local_flow\availability\preview_info_section;
 use local_flow\write\availability_cm;
 use local_flow\write\availability_section;
 use local_flow\write\planned_write;
@@ -51,8 +49,7 @@ final class impact {
     public function measure(array $writes): array {
         $result = [];
         foreach ($writes as $write) {
-            $info = $this->info($write);
-            if (!$info) {
+            if (!in_array($write->kind, [availability_cm::KIND, availability_section::KIND], true)) {
                 $result[] = $write;
                 continue;
             }
@@ -60,8 +57,8 @@ final class impact {
             $lose = 0;
             $gain = 0;
             foreach ($userids as $userid) {
-                $before = $this->available($write->before, $info, $userid);
-                $after = $this->available($write->after, $info, $userid);
+                $before = $this->available($write, $write->before, $userid);
+                $after = $this->available($write, $write->after, $userid);
                 $lose += (int) ($before && !$after);
                 $gain += (int) (!$before && $after);
             }
@@ -71,34 +68,20 @@ final class impact {
     }
 
     /**
-     * Availability info for a restriction write, or null for other kinds.
+     * Whether a tree for the write's target lets a user in, checked by core.
      *
      * @param planned_write $write Write
-     * @return info|null
-     */
-    private function info(planned_write $write): ?info {
-        $modinfo = get_fast_modinfo($write->courseid);
-        return match ($write->kind) {
-            availability_cm::KIND => new info_module($modinfo->get_cm($write->targetid)),
-            availability_section::KIND => new info_section($modinfo->get_section_info_by_id($write->targetid, MUST_EXIST)),
-            default => null,
-        };
-    }
-
-    /**
-     * Whether a tree lets a user in.
-     *
      * @param string|null $json Tree JSON
-     * @param info $info Availability info
      * @param int $userid User id
      * @return bool
      */
-    private function available(?string $json, info $info, int $userid): bool {
-        if ($json === null || $json === '') {
-            return true;
-        }
-        $tree = new tree(json_decode($json), true);
-        return $tree->check_available(false, $info, true, $userid)->is_available();
+    private function available(planned_write $write, ?string $json, int $userid): bool {
+        $modinfo = get_fast_modinfo($write->courseid);
+        $info = $write->kind === availability_cm::KIND
+            ? new preview_info_module($modinfo->get_cm($write->targetid), $json ?: null)
+            : new preview_info_section($modinfo->get_section_info_by_id($write->targetid, MUST_EXIST), $json ?: null);
+        $information = '';
+        return $info->is_available($information, false, $userid);
     }
 
     /**

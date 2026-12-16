@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['courseflow'] = 'Course flow';
+$string['error:cycle'] = 'These steps wait for each other in a circle, so none of them could ever open.';
 $string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
 $string['event:flow_applied'] = 'Flow applied';
 $string['event:flow_undone'] = 'Flow change undone';
@@ -43,6 +44,8 @@ $string['privacy:metadata:local_flow_revision:summary'] = 'What the change did, 
 $string['privacy:metadata:local_flow_revision:timecreated'] = 'When the change was applied.';
 $string['privacy:metadata:local_flow_revision:userid'] = 'The user who applied or undid the change.';
 $string['restrictionsoff'] = 'Locking steps is turned off on this site, so the flow is read-only. Ask your site administrator to turn on "Restrict access".';
+$string['summary:changed'] = 'Changed {$a} steps';
+$string['summary:turnoff'] = 'Turned the flow off';
 $string['undosummary'] = 'Undo: {$a}';
 $string['words:afterdone'] = 'after {$a->what} is done';
 $string['words:afterfinished'] = 'after {$a->what} is finished';
