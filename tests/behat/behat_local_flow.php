@@ -129,6 +129,7 @@ class behat_local_flow extends behat_base {
      */
     public function i_act_on_empty_space(string $action, string $where): void {
         $selector = $where === 'map' ? '.lf-canvas .svelte-flow__pane' : 'nav.lf-pane--list';
+        $taken = 'button, a, input, select, label, .svelte-flow__node, .svelte-flow__edge, .svelte-flow__panel';
         $spot = $this->evaluate_script(<<<JS
             (() => {
                 const pane = document.querySelector('{$selector}');
@@ -136,7 +137,7 @@ class behat_local_flow extends behat_base {
                 for (let y = Math.ceil(box.bottom) - 12; y > box.top + 12; y -= 12) {
                     for (let x = Math.ceil(box.left) + 12; x < box.right - 12; x += 12) {
                         const on = document.elementFromPoint(x, y);
-                        if (on === pane || (on && pane.contains(on) && !on.closest('button, a, input, select, label, .svelte-flow__node, .svelte-flow__edge, .svelte-flow__panel'))) {
+                        if (on === pane || (on && pane.contains(on) && !on.closest('{$taken}'))) {
                             return [x, y];
                         }
                     }
@@ -147,7 +148,8 @@ class behat_local_flow extends behat_base {
         if (!$spot) {
             throw new \Behat\Mink\Exception\ExpectationException("No empty space in the {$where}", $this->getSession());
         }
-        $move = fn(int $x, int $y): array => ['type' => 'pointerMove', 'duration' => 50, 'origin' => 'viewport', 'x' => $x, 'y' => $y];
+        $move = fn(int $x, int $y): array =>
+            ['type' => 'pointerMove', 'duration' => 50, 'origin' => 'viewport', 'x' => $x, 'y' => $y];
         [$x, $y] = array_map('intval', $spot);
         $steps = [$move($x, $y), ['type' => 'pointerDown', 'button' => 0]];
         if ($action === 'drag') {

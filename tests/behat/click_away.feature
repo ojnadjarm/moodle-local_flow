@@ -20,7 +20,7 @@ Feature: A click on empty space in the editor goes back to Path settings or Cour
       | Onboarding | C1, C2  |
     And I am on the "Onboarding" "local_flow > Path" page logged in as "manager1"
     When I click on "Course 2" "button" in the "nav.lf-pane--list" "css_element"
-    And I set the field with xpath "//select[@aria-label='Add a step it waits for']" to "Course 1"
+    And I click on "Remove Course 1" "button" in the ".lf-after" "css_element"
     And I drag on empty space in the map
     Then "Take out of the path" "button" should exist in the ".lf-pane--inspector" "css_element"
     When I click on ".lf-inspector__title" "css_element"
@@ -29,7 +29,7 @@ Feature: A click on empty space in the editor goes back to Path settings or Cour
     Then "Name" "field" should exist in the ".lf-pane--inspector" "css_element"
     And I should see "1 unsaved edit"
     When I click on "Course 2" "button" in the "nav.lf-pane--list" "css_element"
-    Then I should see "Course 1" in the ".lf-after" "css_element"
+    Then "//select[@aria-label='Add a step it waits for']/option[.='Course 1']" "xpath_element" should exist
     When I click on empty space in the list
     Then "Name" "field" should exist in the ".lf-pane--inspector" "css_element"
 
