@@ -24,7 +24,9 @@
 
 namespace local_flow;
 
+use local_flow\service\applier;
 use local_flow\service\drift;
+use local_flow\store\flow_repository;
 
 /**
  * Turns course changes into "Needs update" flags.
@@ -38,6 +40,51 @@ final class observer {
     public static function course_changed(\core\event\base $event): void {
         if ($event->courseid && $event->courseid != SITEID) {
             (new drift())->course((int) $event->courseid);
+        }
+    }
+
+    /**
+     * A deleted course leaves every path it was in; those paths are flagged.
+     *
+     * @param \core\event\course_deleted $event Event
+     */
+    public static function course_deleted(\core\event\course_deleted $event): void {
+        $repository = new flow_repository();
+        foreach ($repository->paths_with_course((int) $event->objectid) as $path) {
+            $saved = $repository->save($path->without_step('course:' . $event->objectid), (int) $event->userid);
+            $repository->flag($saved->id);
+        }
+    }
+
+    /**
+     * Criteria or a cohort enrolment changed by hand in a course: its paths are flagged.
+     *
+     * @param \core\event\base $event Event
+     */
+    public static function path_course_changed(\core\event\base $event): void {
+        if (applier::writing() || !$event->courseid) {
+            return;
+        }
+        if ($event instanceof \core\event\enrol_instance_deleted && ($event->other['enrol'] ?? '') !== 'cohort') {
+            return;
+        }
+        $repository = new flow_repository();
+        foreach ($repository->paths_with_course((int) $event->courseid) as $path) {
+            $repository->flag($path->id, 'course:' . $event->courseid);
+        }
+    }
+
+    /**
+     * A deleted cohort flags the paths it took.
+     *
+     * @param \core\event\cohort_deleted $event Event
+     */
+    public static function cohort_deleted(\core\event\cohort_deleted $event): void {
+        $repository = new flow_repository();
+        foreach ($repository->paths() as $path) {
+            if ($path->cohortid === (int) $event->objectid) {
+                $repository->flag($path->id);
+            }
         }
     }
 }

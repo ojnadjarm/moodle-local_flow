@@ -29,4 +29,8 @@ $observers = [
     ['eventname' => '\core\event\course_module_updated', 'callback' => '\local_flow\observer::course_changed'],
     ['eventname' => '\core\event\course_module_deleted', 'callback' => '\local_flow\observer::course_changed'],
     ['eventname' => '\core\event\course_updated', 'callback' => '\local_flow\observer::course_changed'],
+    ['eventname' => '\core\event\course_deleted', 'callback' => '\local_flow\observer::course_deleted'],
+    ['eventname' => '\core\event\course_completion_updated', 'callback' => '\local_flow\observer::path_course_changed'],
+    ['eventname' => '\core\event\enrol_instance_deleted', 'callback' => '\local_flow\observer::path_course_changed'],
+    ['eventname' => '\core\event\cohort_deleted', 'callback' => '\local_flow\observer::cohort_deleted'],
 ];

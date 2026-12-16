@@ -27,6 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 $string['courseflow'] = 'Course flow';
 $string['error:criterialocked'] = 'Learners already have progress in this course, so what finishes it cannot change.';
 $string['error:cycle'] = 'These steps wait for each other in a circle, so none of them could ever open.';
+$string['error:nopath'] = 'This path does not exist.';
 $string['error:notinpath'] = 'You are not taking this path.';
 $string['error:sectionnottracked'] = 'Nothing in this section can be marked done yet.';
 $string['event:flow_applied'] = 'Flow applied';
@@ -51,6 +52,9 @@ $string['refused:locked'] = 'Learners already have progress here, so what finish
 $string['refused:noactivities'] = 'No activity counts, so the course could never be finished.';
 $string['restrictionsoff'] = 'Locking steps is turned off on this site, so the flow is read-only. Ask your site administrator to turn on "Restrict access".';
 $string['summary:changed'] = 'Changed {$a} steps';
+$string['summary:courses'] = 'Changed {$a} courses';
+$string['summary:deleted'] = 'Path deleted';
+$string['summary:removed'] = 'Courses taken out of the path';
 $string['summary:turnoff'] = 'Turned the flow off';
 $string['undosummary'] = 'Undo: {$a}';
 $string['words:afterdone'] = 'after {$a->what} is done';

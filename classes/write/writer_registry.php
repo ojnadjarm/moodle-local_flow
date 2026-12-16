@@ -53,6 +53,18 @@ final class writer_registry {
     }
 
     /**
+     * The writers of a path: course fields, "mark as done", what finishes a course, cohort enrolment.
+     *
+     * @param \local_flow\path\completion_port $completion Completion port
+     * @param \local_flow\path\enrolment_port $enrolment Enrolment port
+     * @return self
+     */
+    public static function path(\local_flow\path\completion_port $completion, \local_flow\path\enrolment_port $enrolment): self {
+        return new self([new course_field($completion), new cm_completion($completion), new criteria($completion),
+            new enrol_instance($enrolment)]);
+    }
+
+    /**
      * Adds a writer.
      *
      * @param target_writer $writer Writer

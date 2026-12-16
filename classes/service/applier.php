@@ -35,6 +35,9 @@ use local_flow\write\writer_registry;
  * One transaction per apply: re-check each target, write, record the revision and what the flow owns.
  */
 final class applier {
+    /** @var bool True while the applier writes, so drift observers ignore its own changes. */
+    private static bool $writing = false;
+
     /**
      * Builds the applier.
      *
@@ -77,7 +80,10 @@ final class applier {
                 $skipped[] = $write->label;
                 continue;
             }
-            $writer->write($write->targetid, $write->after);
+            if (!$this->write($writer, $write->targetid, $write->after)) {
+                $skipped[] = $write->label;
+                continue;
+            }
             $after = $writer->current($write->targetid);
             $items[] = ['kind' => $write->kind, 'targetid' => $write->targetid, 'before' => $current, 'after' => $after,
                 'label' => $write->label];
@@ -120,7 +126,10 @@ final class applier {
                 $skipped[] = $item->kind . ' ' . $item->targetid;
                 continue;
             }
-            $writer->write((int) $item->targetid, $item->databefore);
+            if (!$this->write($writer, (int) $item->targetid, $item->databefore)) {
+                $skipped[] = $item->kind . ' ' . $item->targetid;
+                continue;
+            }
             $now = $writer->current((int) $item->targetid);
             $items[] = ['kind' => $item->kind, 'targetid' => (int) $item->targetid, 'before' => $current, 'after' => $now];
         }
@@ -152,14 +161,18 @@ final class applier {
      * @param flow $flow Flow
      * @param int $userid User
      * @param string $summary Plain words for history
+     * @param callable|null $only fn(\stdClass owned row): bool, null for all
      * @return array{revisionid: int, applied: string[], skipped: string[]}
      */
-    public function remove_owned(flow $flow, int $userid, string $summary): array {
+    public function remove_owned(flow $flow, int $userid, string $summary, ?callable $only = null): array {
         global $DB;
         $transaction = $DB->start_delegated_transaction();
         $items = [];
         $skipped = [];
         foreach ($this->ledger->all($flow->id) as $owned) {
+            if ($only && !$only($owned)) {
+                continue;
+            }
             $writer = $this->writers->get($owned->kind);
             $current = $writer->current((int) $owned->targetid);
             if (sha1((string) $current) !== $owned->datahash) {
@@ -167,7 +180,10 @@ final class applier {
                 continue;
             }
             $new = $writer->without_owned((int) $owned->targetid, $current, $owned->ownerdata);
-            $writer->write((int) $owned->targetid, $new);
+            if (!$this->write($writer, (int) $owned->targetid, $new)) {
+                $skipped[] = $owned->kind . ' ' . $owned->targetid;
+                continue;
+            }
             $items[] = ['kind' => $owned->kind, 'targetid' => (int) $owned->targetid, 'before' => $current,
                 'after' => $writer->current((int) $owned->targetid)];
             $this->ledger->disown($flow->id, $owned->kind, (int) $owned->targetid);
@@ -178,6 +194,38 @@ final class applier {
         }
         $transaction->allow_commit();
         return ['revisionid' => $revisionid, 'applied' => array_column($items, 'targetid'), 'skipped' => $skipped];
+    }
+
+    /**
+     * Whether the applier is writing right now.
+     *
+     * @return bool
+     */
+    public static function writing(): bool {
+        return self::$writing;
+    }
+
+    /**
+     * Writes one state, flagged as the applier's own; false when Moodle refuses it.
+     *
+     * @param \local_flow\write\target_writer $writer Writer
+     * @param int $targetid Target id
+     * @param string|null $data State
+     * @return bool
+     */
+    private function write(\local_flow\write\target_writer $writer, int $targetid, ?string $data): bool {
+        self::$writing = true;
+        try {
+            $writer->write($targetid, $data);
+            return true;
+        } catch (\moodle_exception $e) {
+            if ($e instanceof \dml_exception) {
+                throw $e;
+            }
+            return false;
+        } finally {
+            self::$writing = false;
+        }
     }
 
     /**
