@@ -18,9 +18,15 @@ In this version the order of courses in a path is guidance ("Up next", "Later"):
 
 Copy this folder to `local/flow` in your Moodle and visit Site administration, Notifications.
 
+## Try it
+
+`php local/flow/cli/fixture.php` builds a demo category with courses, users and a group of people; `cli/reset.php` starts it
+again. What to try, as which user, and how to do it all with the keyboard: [testing-instructions.md](testing-instructions.md).
+
 ## Develop
 
-- Editor source: `editor/` (TypeScript, Svelte 5, Svelte Flow). `npm ci && npm run build` writes `amd/build/editor-lazy.min.js`.
+- Editor source: `editor/` (TypeScript, Svelte 5, Svelte Flow). `npm ci && npm run build` writes `dist/editor.js` and
+  `dist/editor.css`.
 - Tests: PHPUnit (`tests/`), Behat (`tests/behat/`), vitest (`editor/`).
 
 ## License

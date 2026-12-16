@@ -241,7 +241,7 @@
 .lf-order__grip { color: var(--lf-muted); cursor: grab; }
 .lf-order__num { font-weight: 600; color: var(--lf-muted); text-align: center; }
 .lf-order__main { display: flex; flex-direction: column; min-width: 0; }
-.lf-order__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-order__name { font-weight: 600; overflow-wrap: anywhere; }
 .lf-order__actions { display: flex; gap: 2px; }
 .lf-wzcourses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .lf-wzcourse { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--lf-line); border-radius: 8px; }
