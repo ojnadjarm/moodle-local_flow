@@ -105,7 +105,7 @@ final class compiler {
         foreach ($json as $key => $value) {
             $settings = $stored[$key] ?? [];
             $gates = $reader->read($value, $lookup, $settings['sections'] ?? []);
-            $needsupdate = false;
+            [$gates, $needsupdate] = $this->relift($gates, $settings['sections'] ?? [], $lookup);
             foreach ($gates as $i => $gate) {
                 $meaning = $settings['meanings'][$gate->type] ?? null;
                 if (!$meaning) {
@@ -120,6 +120,48 @@ final class compiler {
             $result[$key] = ['gates' => $gates, 'needsupdate' => $needsupdate];
         }
         return $this->lift_inorder($result, $lookup);
+    }
+
+    /**
+     * A section-done source whose section gained activities reads back as that section again, flagged.
+     *
+     * @param gate[] $gates Read gates
+     * @param int[] $hints Sections the step was compiled from
+     * @param lookup $lookup Course facts
+     * @return array{0: gate[], 1: bool}
+     */
+    private function relift(array $gates, array $hints, lookup $lookup): array {
+        $drift = false;
+        $tracked = $lookup->tracked_by_section();
+        foreach ($hints as $sectionid) {
+            $at = [];
+            foreach ($gates as $i => $gate) {
+                if ($gate->type !== gate::AFTER) {
+                    continue;
+                }
+                $source = $gate->sources[0];
+                if ($source->kind === source::SECTION && $source->id === (int) $sectionid) {
+                    continue 2;
+                }
+                if (
+                    $gate->mode === gate::DONE && count($gate->sources) === 1 && $source->kind === source::CM
+                        && in_array($source->id, $tracked[$sectionid] ?? [])
+                ) {
+                    $at[] = $i;
+                }
+            }
+            if (!$at || count($at) >= count($tracked[$sectionid] ?? [])) {
+                continue;
+            }
+            $show = $gates[$at[0]]->show;
+            foreach (array_slice($at, 1) as $i) {
+                unset($gates[$i]);
+            }
+            $gates[$at[0]] = gate::after([new source(source::SECTION, (int) $sectionid)], gate::DONE, null, $show);
+            $gates = array_values($gates);
+            $drift = true;
+        }
+        return [$gates, $drift];
     }
 
     /**

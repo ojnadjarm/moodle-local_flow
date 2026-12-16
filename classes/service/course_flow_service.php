@@ -26,6 +26,7 @@ namespace local_flow\service;
 
 use local_flow\course\moodle_course_adapter;
 use local_flow\model\flow;
+use local_flow\model\step;
 use local_flow\store\flow_repository;
 use local_flow\store\revision_repository;
 use local_flow\write\planned_write;
@@ -108,7 +109,8 @@ final class course_flow_service {
             fn($s) => isset($known[($s['kind'] ?? '') . ':' . ($s['instanceid'] ?? 0)])
         ));
         $wanted = flow::from_array($data);
-        return $wanted->with(['id' => $current->id, 'scope' => flow::SCOPE_COURSE, 'contextid' => $current->contextid,
+        $steps = array_map(fn(step $s) => $s->with(['needsupdate' => false]), array_values($wanted->steps()));
+        return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $current->id, 'scope' => flow::SCOPE_COURSE, 'contextid' => $current->contextid,
             'courseid' => $current->courseid, 'name' => $current->name, 'accesspolicy' => 'open', 'cohortid' => 0]);
     }
 
