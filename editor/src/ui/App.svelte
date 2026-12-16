@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Canvas from './Canvas.svelte';
   import CourseSearch from './CourseSearch.svelte';
   import Icon from './Icon.svelte';
   import Inspector from './Inspector.svelte';
@@ -23,6 +24,8 @@
   let edits = $state(0);
   let canUndo = $state(false);
   let canRedo = $state(false);
+  let live = $state('');
+  let mapOpen = $state(false);
 
   const readonly = $derived(config.readonly || (loaded?.readonly ?? false));
   const path = $derived(config.scope === 'path');
@@ -52,6 +55,8 @@
   };
   const undo = (): void => { store?.undo(); edits = store?.dirty ? Math.max(1, edits - 1) : 0; };
   const redo = (): void => { store?.redo(); edits = store?.dirty ? edits + 1 : 0; };
+
+  const announce = (text: string): void => { live = ''; queueMicrotask(() => (live = text)); };
 
   const select = (key: string): void => {
     selected = key;
@@ -101,6 +106,7 @@
         </div>
       {/if}
       <div class="lf-top__actions">
+        <button type="button" class="lf-btn lf-maptoggle" aria-expanded={mapOpen} onclick={() => (mapOpen = !mapOpen)}>{t(mapOpen ? 'ui:hidemap' : 'ui:showmap')}</button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:undo')} title={t('ui:undo')} disabled={!canUndo} onclick={undo}><Icon name="undo" /></button>
         <button type="button" class="lf-iconbtn" aria-label={t('ui:redo')} title={t('ui:redo')} disabled={!canRedo} onclick={redo}><Icon name="redo" /></button>
         <button type="button" class="lf-btn lf-btn--primary" disabled={readonly || issues.length > 0}>{t('ui:review')}</button>
@@ -117,7 +123,9 @@
           <CourseSearch {gateway} contextid={flow.contextid} exclude={flow.steps.map((s) => s.instanceid)} onadd={addCourse} />
         {/if}
       </nav>
-      <section class="lf-pane lf-pane--canvas" aria-hidden="true"></section>
+      <section class="lf-pane lf-pane--canvas" class:lf-pane--open={mapOpen}>
+        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} readonly={readonly || free} {dispatch} onselect={select} {announce} />
+      </section>
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
         {#if free}
           <p class="lf-note">{t('ui:freehelp')}</p>
@@ -129,5 +137,6 @@
         {/if}
       </aside>
     </div>
+    <p class="lf-sr" aria-live="polite">{live}</p>
   {/if}
 </div>

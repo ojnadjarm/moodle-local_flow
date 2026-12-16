@@ -18,9 +18,9 @@
         <span class="lf-row__icon"><Icon name={row.kind} /></span>
         <span class="lf-row__main">
           <span class="lf-row__name" class:lf-row__name--section={row.kind !== 'cm'}>{row.name}</span>
-          {#if row.note}<span class="lf-row__note">{row.note}</span>{/if}
+          {#if row.status !== 'open'}<span class="lf-row__chip"><Chip status={row.status} words={row.words} /></span>
+          {:else if row.note}<span class="lf-row__note">{row.note}</span>{/if}
         </span>
-        {#if row.status !== 'open'}<span class="lf-row__chip"><Chip status={row.status} words={row.words} /></span>{/if}
       </button>
       {#if path && onmove && !readonly}
         <span class="lf-row__move">
@@ -36,7 +36,7 @@
   .lf-list { list-style: none; margin: 0; padding: 4px 0; }
   .lf-list__item { position: relative; display: flex; align-items: stretch; }
   .lf-row {
-    flex: 1; min-width: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    flex: 1; min-width: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 8px;
     min-height: var(--lf-row); padding: 6px 12px 6px calc(12px + var(--depth) * 20px); border: 0; border-left: 2px solid transparent;
     background: transparent; color: var(--lf-text); text-align: left; font: inherit; cursor: pointer;
     transition: background var(--lf-motion);
@@ -49,7 +49,7 @@
   .lf-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lf-row__name--section { font-weight: 600; }
   .lf-row__note { font-size: 12px; color: var(--lf-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lf-row__chip { display: flex; justify-content: flex-end; }
+  .lf-row__chip { display: flex; min-width: 0; margin-top: 2px; }
   .lf-list--path .lf-row { padding-right: 4px; }
   .lf-row__move { display: flex; flex-direction: column; justify-content: center; padding-right: 6px; }
 </style>

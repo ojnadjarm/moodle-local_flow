@@ -17,6 +17,17 @@ export interface Row {
   note: string;
 }
 
+/** What a canvas card shows and calls back. */
+export interface CardData {
+  row: Row;
+  selected: boolean;
+  linking: boolean;
+  readonly: boolean;
+  onselect: (key: string) => void;
+  onkey: (e: KeyboardEvent, key: string) => void;
+  [k: string]: unknown;
+}
+
 /** A readable date in the user's locale, tabular. */
 export const day = (time: number): string =>
   new Date(time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
