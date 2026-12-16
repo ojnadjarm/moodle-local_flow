@@ -15,7 +15,9 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   stores `sectionlinks` (the tracked cms written, show) in step settings: a later read drops leaves of cms that left the
   section's tracked set, restores links to empty sections, and flags drift so the next apply follows the activities.
 - **Paths** (`paths.php`, `path.php`, category or site, `local/flow:managepaths`): a 4-screen wizard (name and shape, courses,
-  finished when, who and when) or the editor; writes one cohort enrolment per course, the lock and course dates. Who is
+  finished when, who and when) or the editor; **New path** stores nothing: the wizard opens on `path.php?contextid=` (id 0,
+  `get_flow`/`preview_flow`/`apply_flow`/`search_people` take `contextid`) and its first Save creates the path in the same
+  transaction as its writes, then the page moves to `?id=` (T2702); writes one cohort enrolment per course, the lock and course dates. Who is
   always a cohort: **Create a cohort** (user search, "Add everyone learning in" a course) makes the path's own cohort on Save
   (`path\path_cohort`: system context, idnumber `local_flow_path_<id>`, component `local_flow`, name = path name), keeps its
   members and name in step, and deletes it with the path (never a cohort it did not make); needs `moodle/cohort:manage` +
@@ -51,10 +53,13 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
 - Editor: `editor/` (Svelte 5 runes, @xyflow/svelte 2, dagre, Vite). `npm run build` = svelte-check + vite into `dist/`
   (committed). Bundle 359.5 KB, 118.3 KB gz; css 7.3 KB gz. Look C tokens in `editor/src/ui/tokens.css`.
 - Demo: `cli/fixture.php` (idempotent, own category `local_flow_demo`, 6 courses, 8 users, cohort "New starters"),
-  `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies).
+  `cli/reset.php` (deletes only demo-category courses and paths, plus their recycle bin copies). Completion criteria go
+  through `completion_criteria::factory()`, which loads the class file (a bare `new completion_criteria_activity()` crashed
+  fresh sites); `tests/demo/fixture_test.php` builds and resets in a separate process. Onboarding 1 and 3 stay unfinishable
+  on purpose (the wizard flags them; the instructions take them out).
 
 ## Tests
-- PHPUnit 125 (`tests/`), Behat 19 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 64
+- PHPUnit 129 (`tests/`), Behat 19 scenarios (`tests/behat/`, generator entity `local_flow > paths`), vitest 65
   (`editor/test/`), Playwright 2 journeys + 2 page checks + 2 click-away + 3 modal (`editor/e2e/`, `npm run e2e`; env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`).
 - Responsive 400/768/1366/1920/2560 and axe (wcag2a/aa) on editor, wizard and My paths: 25/25, 0 violations in the plugin's
   regions (core's user menu and course index have their own).
