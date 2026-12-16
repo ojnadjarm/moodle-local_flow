@@ -26,7 +26,7 @@ Feature: The flow editor saves from the top bar and keeps its shortcuts in Help
     And ".lf-top .lf-save[disabled]" "css_element" should exist
     When I click on "Help" "button" in the ".lf-top" "css_element"
     Then I should see "Sections one after another" in the ".lf-sheet[role='dialog']" "css_element"
-    And I should see "Press C" in the ".lf-sheet[role='dialog']" "css_element"
+    And I should see "press C on a card" in the ".lf-sheet[role='dialog']" "css_element"
     When I click on "Sections one after another" "button" in the ".lf-sheet[role='dialog']" "css_element"
     Then ".lf-sheet[role='dialog']" "css_element" should not exist
     And I should see "1 unsaved edit"

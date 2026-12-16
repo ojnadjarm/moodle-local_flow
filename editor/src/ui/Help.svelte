@@ -6,7 +6,7 @@
   let { path, readonly, fresh, onpick }: { path: boolean; readonly: boolean; fresh: boolean; onpick: (start: QuickStart) => void } = $props();
   const steps = $derived(path
     ? ['ui:help:path', 'ui:help:save', 'ui:help:keys']
-    : ['ui:help:pick', 'ui:order:none', 'ui:order:order', 'ui:help:sections', 'ui:cardhelp', 'ui:help:save', 'ui:help:keys']);
+    : ['ui:help:pick', 'ui:order:none', 'ui:order:order', 'ui:help:sections', 'ui:help:map', 'ui:help:save', 'ui:help:keys']);
 </script>
 
 {#if !path && !readonly}
