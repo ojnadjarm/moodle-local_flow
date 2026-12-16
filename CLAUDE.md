@@ -21,7 +21,9 @@ Phase 1, 2026-12-16. Moodle 5.x local plugin, GPL-3. Design and module map: ARCH
   `assign` at site level, else only "A group that already exists" (cohorts of the path's context and its parents).
 - **Path editor keys**: Del/Backspace takes the selected course out (Undo in the notice, Ctrl+Z), Esc and "← Path settings"
   (list row and inspector top) go back to Path settings; "Edit this course's flow" and "Take out of the path" are buttons
-  at the top of the course inspector. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
+  at the top of the course inspector. **Click away** (T2687): a still click on empty map or step-list space, or Esc, deselects and
+  shows Path settings / Course settings (course order, "Course completion" link, Help; no Shortcuts in the pane); a pan, marquee,
+  zoom or inspector click does not; field edits commit on blur first. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
   criteria) or picked activities that have completion conditions; the others show greyed with a link to their settings.
 - **Next course lock** (path setting, default Hidden): Open = order only; Hidden = enrolled but suspended until the previous
   course is finished; Not enrolled = no enrolment until then. Both use one closed `enrol_self` instance per path and
