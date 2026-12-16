@@ -63,6 +63,9 @@ final class cohort_enrolment_adapter implements enrolment_port {
     #[\Override]
     public function cohort_name(int $cohortid): string {
         global $DB;
+        if ($cohortid === path_cohort::PENDING) {
+            return get_string('who:pending', 'local_flow');
+        }
         return format_string((string) $DB->get_field('cohort', 'name', ['id' => $cohortid]));
     }
 }

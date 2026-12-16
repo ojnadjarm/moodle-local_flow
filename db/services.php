@@ -67,4 +67,10 @@ $functions = [
         'type' => 'read',
         'ajax' => true,
     ],
+    'local_flow_search_people' => [
+        'classname' => \local_flow\external\search_people::class,
+        'description' => 'Searches people, or lists a course\'s learners, to put in a path\'s own cohort.',
+        'type' => 'read',
+        'ajax' => true,
+    ],
 ];

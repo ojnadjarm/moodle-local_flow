@@ -67,7 +67,11 @@ class apply_flow extends external_api {
             $context = path_service::require_manage_path($params['id']);
             self::validate_context($context);
             $service = new path_service();
-            $wanted = $service->wanted($params['id'], $data);
+            $people = null;
+            if (is_array($data['people'] ?? null)) {
+                $people = array_map(fn($p) => (int) (is_array($p) ? ($p['id'] ?? 0) : $p), $data['people']);
+            }
+            return structures::clean_result($service->apply($service->wanted($params['id'], $data), (int) $USER->id, $people));
         } else {
             $context = course_flow_service::require_edit($params['id']);
             self::validate_context($context);

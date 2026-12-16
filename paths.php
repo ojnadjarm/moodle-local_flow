@@ -63,9 +63,12 @@ if ($action === 'delete' && $id) {
         $service->delete($id, (int) $USER->id);
         redirect($url);
     }
+    $own = (new \local_flow\path\path_cohort())->find($path->id);
+    $question = $own ? get_string('confirmdeletecohort', 'local_flow', ['path' => format_string($path->name),
+        'cohort' => format_string($own->name)]) : get_string('confirmdelete', 'local_flow', format_string($path->name));
     echo $OUTPUT->header();
     echo $OUTPUT->confirm(
-        get_string('confirmdelete', 'local_flow', format_string($path->name)),
+        $question,
         new moodle_url($url, ['action' => 'delete', 'id' => $id, 'confirm' => 1, 'sesskey' => sesskey()]),
         $url
     );

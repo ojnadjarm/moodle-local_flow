@@ -33,6 +33,7 @@ use local_flow\path\enrolment_port;
 use local_flow\path\gates;
 use local_flow\path\lock_enrolment;
 use local_flow\path\moodle_completion_adapter;
+use local_flow\path\path_cohort;
 use local_flow\store\flow_repository;
 use local_flow\store\owned_ledger;
 use local_flow\store\revision_repository;
@@ -184,7 +185,6 @@ final class path_service {
      */
     public function load(int $id): array {
         global $CFG, $DB;
-        require_once($CFG->dirroot . '/cohort/lib.php');
         $path = $this->get($id);
         $courses = [];
         foreach ($path->steps() as $step) {
@@ -193,15 +193,22 @@ final class path_service {
                 $courses[] = $this->course_info($course);
             }
         }
-        $cohorts = array_values(array_map(
-            fn($c) => ['id' => (int) $c->id, 'name' => format_string($c->name)],
-            cohort_get_available_cohorts(\context::instance_by_id($path->contextid), 0, 0, 0)
-        ));
+        $cohorts = new path_cohort();
+        $own = $cohorts->find($path->id);
+        $canpeople = path_cohort::can_manage();
+        $flow = $path->to_array();
+        $flow['people'] = null;
+        if ($canpeople && $own && $path->cohortid === (int) $own->id) {
+            $flow['people'] = $cohorts->members((int) $own->id);
+        } else if (!$path->cohortid && $canpeople) {
+            $flow['people'] = [];
+        }
         $revisions = new revision_repository();
         return [
-            'flow' => $path->to_array(),
+            'flow' => $flow,
             'courses' => $courses,
-            'cohorts' => $cohorts,
+            'cohorts' => $cohorts->available(\context::instance_by_id($path->contextid)),
+            'who' => ['canpeople' => $canpeople, 'own' => $own ? (int) $own->id : 0],
             'history' => array_map(fn($r) => ['id' => (int) $r->id, 'summary' => $r->summary, 'time' => (int) $r->timecreated,
                 'undone' => (bool) $r->undone], $revisions->history($path->id)),
             'canundo' => (bool) $revisions->last_applied($path->id),
@@ -228,6 +235,7 @@ final class path_service {
 
     /**
      * The wanted path from editor data, with server-owned fields from the stored path.
+     * Picked people (data "people") stand for the path's own cohort, made on apply.
      *
      * @param int $id Path id
      * @param array $data Editor data
@@ -241,6 +249,10 @@ final class path_service {
             (array) ($data['steps'] ?? []),
             fn($s) => ($s['kind'] ?? '') === step::COURSE && $DB->record_exists('course', ['id' => (int) ($s['instanceid'] ?? 0)])
         ));
+        if (is_array($data['people'] ?? null)) {
+            $own = (new path_cohort())->find($stored->id);
+            $data['cohortid'] = $own ? (int) $own->id : ($data['people'] ? path_cohort::PENDING : 0);
+        }
         $wanted = flow::from_array($data);
         $steps = array_map(fn(step $s) => $s->with(['needsupdate' => false]), array_values($wanted->steps()));
         return $wanted->with(['steps' => $steps, 'needsupdate' => false, 'id' => $stored->id, 'contextid' => $stored->contextid,
@@ -332,13 +344,22 @@ final class path_service {
 
     /**
      * Saves and applies the path; courses taken out of it lose what the path wrote there.
+     * With picked people, the path's own cohort is made or updated first and the path takes it.
      *
      * @param flow $wanted Wanted path
      * @param int $userid User
+     * @param int[]|null $people Users of the path's own cohort, null when the path takes an existing cohort
      * @return array{revisionid: int, applied: array, skipped: array}
      */
-    public function apply(flow $wanted, int $userid): array {
+    public function apply(flow $wanted, int $userid, ?array $people = null): array {
         $this->check_courses($wanted);
+        $cohorts = new path_cohort();
+        if ($people !== null) {
+            require_capability('moodle/cohort:manage', \context_system::instance());
+            require_capability('moodle/cohort:assign', \context_system::instance());
+            $wanted = $wanted->with(['cohortid' => $cohorts->sync($wanted, $people)]);
+        }
+        $cohorts->rename($wanted);
         $applier = new applier($this->writers);
         $kept = array_map(fn(step $s) => $s->instanceid, $wanted->steps());
         $removed = $applier->remove_owned(
@@ -367,7 +388,7 @@ final class path_service {
     }
 
     /**
-     * Deletes a path: what it wrote and still owns goes, everything else stays.
+     * Deletes a path: what it wrote and still owns goes, with its own cohort; everything else stays.
      *
      * @param int $id Path id
      * @param int $userid User
@@ -377,6 +398,7 @@ final class path_service {
         $path = $this->get($id);
         $result = (new applier($this->writers))->remove_owned($path, $userid, get_string('summary:deleted', 'local_flow'));
         $this->repository->delete($path->id);
+        (new path_cohort())->delete($path->id);
         \local_flow\event\path_deleted::create([
             'objectid' => $path->id,
             'context' => \context::instance_by_id($path->contextid),
