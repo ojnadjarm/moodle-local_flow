@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptySpace, pathKey } from '../src/model/keys';
+import { emptySpace, moved, pathKey } from '../src/model/keys';
 
 const key = (k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 const on = (tagName: string, isContentEditable = false) => ({ tagName, isContentEditable });
@@ -47,5 +47,20 @@ describe('emptySpace', () => {
 
   it('a click on a row, a button or a field is not', () => {
     expect(emptySpace(at(true))).toBe(false);
+  });
+});
+
+describe('moved', () => {
+  it('a click that stays put opens the card', () => {
+    expect(moved({ x: 10, y: 10 }, { x: 12, y: 11 })).toBe(false);
+  });
+
+  it('a drag never opens it', () => {
+    expect(moved({ x: 10, y: 10 }, { x: 70, y: 50 })).toBe(true);
+    expect(moved({ x: 10, y: 10 }, { x: 10, y: 15 })).toBe(true);
+  });
+
+  it('a keyboard click has no pointer start and opens it', () => {
+    expect(moved(null, { x: 0, y: 0 })).toBe(false);
   });
 });

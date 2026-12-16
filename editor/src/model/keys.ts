@@ -17,3 +17,7 @@ export const pathKey = (e: Key, on: On, selected: string, path: boolean): PathAc
 
 /** Whether a click landed on empty space rather than on a control. */
 export const emptySpace = (on: { closest: (selector: string) => unknown }): boolean => !on.closest(CONTROLS);
+
+/** Whether a pointer went more than 4 px between press and click (a drag); no press is a keyboard click. */
+export const moved = (from: { x: number; y: number } | null, to: { x: number; y: number }): boolean =>
+  !!from && Math.hypot(to.x - from.x, to.y - from.y) > 4;

@@ -43,6 +43,7 @@ Feature: Managers keep the paths of courses
     And I click on "Course 1" "button" in the "nav.lf-pane--list" "css_element"
     And I click on "Edit this course's flow" "link"
     And I should see "No order set: students open activities in any order Moodle allows."
+    And I click on "nav.lf-pane--list .lf-row" "css_element"
     And "//select[@aria-label='Add a step it waits for' and not(@disabled)]" "xpath_element" should exist
 
   Scenario: An editing teacher without the capability gets no Paths

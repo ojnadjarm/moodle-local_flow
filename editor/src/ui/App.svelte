@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ActivityIcon from './ActivityIcon.svelte';
   import Canvas from './Canvas.svelte';
   import Help from './Help.svelte';
   import HistoryList from './HistoryList.svelte';
@@ -22,9 +23,10 @@
   import { FlowStore } from '../model/store';
   import type { Flow, FoundCourse, Loaded, PlannedWrite } from '../model/types';
   import { stepKey } from '../model/types';
+  import { stepOf } from '../model/graph';
   import { validate } from '../model/validate';
   import type { EditorConfig } from '../main';
-  import { conflictKeys, rows } from './viewmodel';
+  import { conflictKeys, iconOf, nameOf, rows } from './viewmodel';
   import { t } from '../strings';
 
   let { config, gateway, confirm = moodleConfirm }: { config: EditorConfig; gateway: FlowGateway; confirm?: Confirm } = $props();
@@ -32,6 +34,7 @@
   let flow = $state<Flow | null>(null);
   let store: FlowStore | null = null;
   let selected = $state('');
+  let opened = $state(false);
   let error = $state('');
   let edits = $state(0);
   let canUndo = $state(false);
@@ -70,7 +73,6 @@
       canUndo = store?.canUndo ?? false;
       canRedo = store?.canRedo ?? false;
     });
-    if (first && !path) selected = l.flow.steps[0] ? stepKey(l.flow.steps[0]) : '';
     if (l.flow.steps.length) wizard = false;
     if (path) syncName(l.flow.name);
   };
@@ -185,10 +187,11 @@
     announce(t(`ui:qs:${start}`));
   };
 
-  const select = (key: string): void => {
+  const open = (key: string): void => {
     selected = key;
-    queueMicrotask(() => document.getElementById('lf-inspector-title')?.focus());
+    opened = true;
   };
+  const card = $derived(opened && flow && selected ? stepOf(flow, selected) : undefined);
   const move = (key: string, by: number): void => {
     const index = flow?.steps.findIndex((s) => stepKey(s) === key) ?? -1;
     if (index >= 0) dispatch({ type: 'reorder', key, index: index + by });
@@ -203,6 +206,7 @@
     const name = list.find((r) => r.key === key)?.name ?? key;
     dispatch({ type: 'remove', key });
     selected = '';
+    opened = false;
     removed = key;
     notice = t('ui:removed', name);
     announce(notice);
@@ -213,9 +217,11 @@
     undo();
     removed = '';
     notice = '';
-    select(key);
+    selected = key;
+    queueMicrotask(() => document.querySelector<HTMLElement>(`nav.lf-pane--list .lf-row[data-key="${key}"]`)?.focus());
   };
-  const back = (): void => select('');
+  const back = (): void => { selected = ''; opened = false; };
+  const closeCard = (): void => { opened = false; };
   const onlistclick = (e: MouseEvent): void => { if (selected && emptySpace(e.target as Element)) back(); };
   const edgeSelected = (): boolean => !!document.querySelector('.lf-canvas .svelte-flow__edge.selected');
 
@@ -229,7 +235,7 @@
     if (!loaded || (wizard && path)) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
     const target = e.target as HTMLElement;
-    if (e.key === '?' && !sheet && !['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) && !target.isContentEditable) {
+    if (e.key === '?' && !sheet && !opened && !['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) && !target.isContentEditable) {
       e.preventDefault();
       sheet = 'help';
       return;
@@ -297,24 +303,20 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <nav class="lf-pane lf-pane--list" aria-label={t('ui:list')} onclick={onlistclick}>
         <button type="button" class="lf-settingsrow" aria-current={selected === '' ? 'true' : undefined}
-          title={selected === '' ? undefined : t(path ? 'ui:backtosettings:key' : 'ui:backtocourse:key')} aria-keyshortcuts={selected === '' ? undefined : 'Escape'}
-          onclick={back}>{#if selected !== ''}<Icon name="left" />{/if}{t(path ? 'ui:pathsettings' : 'ui:coursesettings')}</button>
-        <StepList rows={list} {selected} {path} {readonly} onselect={select} onmove={move} />
+          onclick={back}>{t(path ? 'ui:pathsettings' : 'ui:coursesettings')}</button>
+        <StepList rows={list} {selected} {path} {readonly} onselect={open} onmove={move} />
         {#if path && !readonly}
           <CourseSearch {gateway} contextid={flow.contextid} exclude={flow.steps.map((s) => s.instanceid)} onadd={addCourse} />
         {/if}
       </nav>
       <section class="lf-pane lf-pane--canvas" class:lf-pane--open={mapOpen}>
-        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} {readonly} {dispatch} onselect={select} {announce} onpaneclick={back} />
+        <Canvas {flow} targets={loaded.targets ?? []} rows={list} {selected} {readonly} {dispatch} onselect={open} {announce} onpaneclick={back} />
       </section>
       <aside class="lf-pane lf-pane--inspector" aria-labelledby="lf-inspector-title">
-        {#if path && selected === ''}
+        {#if path}
           <PathSettings {loaded} {flow} {readonly} {dispatch} {gateway} />
-        {:else if selected === ''}
-          <CourseSettings {order} courseid={config.id} wwwroot={config.wwwroot} onhelp={() => (sheet = 'help')} />
         {:else}
-          <Inspector {loaded} {flow} {selected} {issues} {conflicts} {readonly} {dispatch} wwwroot={config.wwwroot}
-            onremove={path ? removeCourse : undefined} onback={back} />
+          <CourseSettings {order} courseid={config.id} wwwroot={config.wwwroot} onhelp={() => (sheet = 'help')} />
         {/if}
       </aside>
     </div>
@@ -333,6 +335,16 @@
     {:else if sheet === 'help'}
       <Sheet title={t('ui:help')} onclose={() => (sheet = '')}>
         <Help {path} {readonly} {fresh} onpick={pickStart} />
+      </Sheet>
+    {/if}
+    {#if card}
+      <Sheet card kicker={t(path ? 'ui:course' : `ui:kind:${card.kind}`)} title={nameOf(loaded, selected)} onclose={closeCard}>
+        {#snippet icon()}{#if loaded && iconOf(loaded, selected)}<ActivityIcon icon={iconOf(loaded, selected)} />{/if}{/snippet}
+        <Inspector {loaded} {flow} {selected} {issues} {conflicts} {readonly} {dispatch} wwwroot={config.wwwroot}
+          onremove={path ? removeCourse : undefined} />
+        {#snippet footer()}
+          <button type="button" class="lf-btn lf-btn--primary" onclick={closeCard}>{t('ui:carddone')}</button>
+        {/snippet}
       </Sheet>
     {/if}
     <p class="lf-sr" aria-live="polite">{live}</p>

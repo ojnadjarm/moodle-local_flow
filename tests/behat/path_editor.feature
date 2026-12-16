@@ -24,24 +24,28 @@ Feature: The path editor takes courses out with Del, shows course actions as but
       | name       | courses |
       | Onboarding | C1, C2  |
 
-  Scenario: Del takes the selected course out, Undo puts it back, Esc and the back button return to Path settings
+  Scenario: A course opens in a modal; Del takes it out, Undo puts it back, Esc and Path settings clear the selection
     Given I am on the "Onboarding" "local_flow > Path" page logged in as "manager1"
     When I click on "Course 2" "button" in the "nav.lf-pane--list" "css_element"
-    Then "Edit this course's flow" "link" should exist in the ".lf-inspector__actions" "css_element"
-    And "Take out of the path" "button" should exist in the ".lf-inspector__actions" "css_element"
-    And "a.lf-btn" "css_element" should exist in the ".lf-inspector__actions" "css_element"
+    Then "Edit this course's flow" "link" should exist in the ".lf-sheet--card .lf-inspector__actions" "css_element"
+    And "Take out of the path" "button" should exist in the ".lf-sheet--card .lf-inspector__actions" "css_element"
+    And "a.lf-btn" "css_element" should exist in the ".lf-sheet--card .lf-inspector__actions" "css_element"
+    And "Name" "field" should exist in the ".lf-pane--inspector" "css_element"
     When I press the delete key
     Then I should see "“Course 2” is out of the path."
+    And ".lf-sheet--card" "css_element" should not exist
     And "Course 2" "button" should not exist in the "nav.lf-pane--list" "css_element"
     And I should see "1 unsaved edit"
     When I click on "Undo" "button" in the ".lf-notice" "css_element"
     Then "Course 2" "button" should exist in the "nav.lf-pane--list" "css_element"
-    And I should see "Take out of the path" in the ".lf-pane--inspector" "css_element"
+    And "nav.lf-pane--list .lf-row--selected" "css_element" should exist
     When I press the escape key
-    Then "Name" "field" should exist in the ".lf-pane--inspector" "css_element"
+    Then "nav.lf-pane--list .lf-row--selected" "css_element" should not exist
     When I click on "Course 1" "button" in the "nav.lf-pane--list" "css_element"
-    And I click on "Path settings" "button" in the ".lf-pane--inspector" "css_element"
-    Then "Name" "field" should exist in the ".lf-pane--inspector" "css_element"
+    And I click on "Close" "button" in the ".lf-sheet--card" "css_element"
+    And I click on "Path settings" "button" in the "nav.lf-pane--list" "css_element"
+    Then "nav.lf-pane--list .lf-row--selected" "css_element" should not exist
+    And "Name" "field" should exist in the ".lf-pane--inspector" "css_element"
 
   Scenario: Typing in a field never takes the course out
     Given I am on the "Onboarding" "local_flow > Path" page logged in as "manager1"

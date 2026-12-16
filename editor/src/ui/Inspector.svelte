@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ActivityIcon from './ActivityIcon.svelte';
   import AfterField from './AfterField.svelte';
   import Chip from './Chip.svelte';
   import DateField from './DateField.svelte';
@@ -10,13 +9,13 @@
   import { stepKey } from '../model/types';
   import { gatesOf, stepOf } from '../model/graph';
   import type { Issue } from '../model/validate';
-  import { describe, health, iconOf, nameOf, sourceChoices } from './viewmodel';
+  import { describe, health, sourceChoices } from './viewmodel';
   import { finishedRule, type FinishedRule } from '../model/finished';
   import { t } from '../strings';
 
-  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove, onback, wwwroot = '' }: {
+  let { loaded, flow, selected, issues, conflicts, readonly, dispatch, onremove, wwwroot = '' }: {
     loaded: Loaded; flow: Flow; selected: string; issues: Issue[]; conflicts: Set<string>; readonly: boolean; dispatch: (c: Command) => void;
-    onremove?: (key: string) => void; onback?: () => void; wwwroot?: string;
+    onremove?: (key: string) => void; wwwroot?: string;
   } = $props();
 
   const step = $derived(stepOf(flow, selected));
@@ -39,14 +38,6 @@
 {#if step && status}
   <div class="lf-inspector">
     <header class="lf-inspector__head">
-      {#if onback}
-        <button type="button" class="lf-btn lf-btn--quiet lf-back" title={t(path ? 'ui:backtosettings:key' : 'ui:backtocourse:key')} onclick={onback}>
-          <Icon name="left" />{t(path ? 'ui:backtosettings' : 'ui:coursesettings')}</button>
-      {/if}
-      <p class="lf-kicker">{t(path ? 'ui:course' : 'ui:step')}</p>
-      <h2 class="lf-inspector__title" id="lf-inspector-title" tabindex="-1">
-        {#if iconOf(loaded, selected)}<ActivityIcon icon={iconOf(loaded, selected)} />{/if}{nameOf(loaded, selected)}
-      </h2>
       <Chip status={status.status} words={status.words} />
       {#if course}<p class="lf-help">{health(course)}</p>{/if}
       {#if course || (onremove && !readonly)}

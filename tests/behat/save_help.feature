@@ -2,7 +2,7 @@
 Feature: The flow editor saves from the top bar and keeps its shortcuts in Help
   In order to know where to start and how to keep my work
   As an editing teacher
-  I need one Save button and a Help modal, with the right pane only for the selected step
+  I need one Save button and a Help modal, with the selected step's settings in a modal
 
   Background:
     Given the following "users" exist:
@@ -36,6 +36,7 @@ Feature: The flow editor saves from the top bar and keeps its shortcuts in Help
     Given I am on the "C1" "local_flow > Flow" page logged in as "teacher1"
     And I click on "Next steps" "button" in the "nav.lf-pane--list" "css_element"
     And I set the field with xpath "//select[@aria-label='Add a step it waits for']" to "Basics"
+    And I click on "Done" "button" in the ".lf-sheet--card" "css_element"
     When I click on "Save" "button" in the ".lf-top" "css_element"
     And I click on "Save" "button" in the ".modal-dialog" "css_element"
     Then I should see "Saved" in the ".lf-top" "css_element"
