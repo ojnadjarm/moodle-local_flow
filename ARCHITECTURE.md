@@ -13,6 +13,50 @@ a course's own flow (sections and activities) and a path of courses.
 4. **Dependency rule.** Nothing in this plugin names the Mooblox plugin; `model\` and `template\` touch no Moodle state.
    `tests/rule_test.php` enforces both.
 
+## What it does
+
+- **Course flow** (`flow.php`, course tab "Path flow", `local/flow:edit`): step list, Svelte Flow canvas and inspector over a
+  course's sections and activities, editable at once (no mode pick, T2679). The stored mode follows what is set
+  (`model/mode.ts`): nothing = `free` (any order), any After / Opens / Closes / Only for / in order = `guided`, compiled to
+  core availability JSON; a one-line status says which. The right pane always holds Course settings; a step's settings open in a **card modal**
+  (T2690, below); **Help** (top bar,
+  `?`) is a modal with the shortcuts (sections in order, everything in order, weekly) and the how-to (T2680). Hand-made rules are kept and shown as "Custom Moodle rule"; broken links and drift are
+  flagged; an activity nobody can finish links to its own settings. The tab sits before Settings so it never falls into More.
+- **Section links**: "after section X" = one activity-completion condition per activity in X with completion tracking
+  (untracked ignored, none = no condition). Per link "Until then": greyed (`showc` true) or hidden (`showc` false). Apply
+  stores `sectionlinks` (the tracked cms written, show) in step settings: a later read drops leaves of cms that left the
+  section's tracked set, restores links to empty sections, and flags drift so the next apply follows the activities.
+- **Paths** (`paths.php`, `path.php`, category or site, `local/flow:managepaths`): a 4-screen wizard (name and shape, courses,
+  finished when, who and when) or the editor; **New path** stores nothing: the wizard opens on `path.php?contextid=` (id 0,
+  `get_flow`/`preview_flow`/`apply_flow`/`search_people` take `contextid`) and its first Save creates the path in the same
+  transaction as its writes, then the page moves to `?id=` (T2702); writes one cohort enrolment per course, the lock and course dates. Who is
+  always a cohort: **Create a cohort** (user search, "Add everyone learning in" a course) makes the path's own cohort on Save
+  (`path\path_cohort`: system context, idnumber `local_flow_path_<id>`, component `local_flow`, name = path name), keeps its
+  members and name in step, and deletes it with the path (never a cohort it did not make); needs `moodle/cohort:manage` +
+  `assign` at site level, else only **Pick a cohort** (cohorts of the path's context and its parents). The UI says "cohort", never "group of people" (T2688, `editor/test/wording.test.ts`).
+- **Card modal** (T2690): a still click (or Enter) on a card or list row selects it and opens its settings in a centered
+  modal (`Sheet card`; kicker Course/Section/Activity, icon and name as title; full-screen under 600 px); the right pane
+  keeps Path settings / Course settings. Esc, backdrop, × or Done close it (Esc blurs the field first, so edits commit);
+  the card stays selected and gets focus back. A drag (> 4 px, `keys.moved`) never opens it.
+- **Path editor keys**: Del/Backspace takes the selected course out, also from inside its modal (Undo in the notice,
+  Ctrl+Z); "Edit this course's flow" and "Take out of the path" are buttons at the top of the course modal. **Click away**
+  (T2687): a still click on empty map or step-list space, Esc, or the "Path settings" / "Course settings" list row clears the
+  selection; a pan, marquee, zoom or inspector click does not. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
+  criteria) or picked activities that have completion conditions; the others show greyed with a link to their settings.
+- **Next course lock** (path setting, default Hidden): Open = order only; Hidden = enrolled but suspended until the previous
+  course is finished; Not enrolled = no enrolment until then. Both use one closed `enrol_self` instance per path and
+  course (`lock_enrolment`, marked `customchar1=local_flow`); unlock on `course_completed` / activity completion events
+  (with a "course opened" notification), cohort changes and the hourly `sync_locks` task.
+- **My paths** (`mypaths.php`, primary nav only for users in a path): courses in order with Done / Up next / Later chips,
+  progress, one Continue; a course behind the lock shows **Locked** (`lock_gate::enforced`), with Open it is **Later**.
+- Every write goes through **Save** (top bar, Ctrl+S; enabled with unsaved edits or drift and no issues,
+  otherwise greyed with the reason; `model/save.ts`): a preview, Moodle's confirm modal (with learners who lose access),
+  a revision with before/after per target, "Undo last save" and History. "See what changes" opens the review list
+  (Now / After saving) one click away, not as a gate; the wizard's last screen saves the same way. Unsaved edits warn on
+  leave (beforeunload). Sheets trap focus and return it to their opener. Deleting a path removes what it wrote (`local_flow_owned`).
+- `\local_flow\api`: `student_graph`, `path_graph`, `paths_for_user` for other plugins (Mooblox later); never the reverse
+  (rule test in `tests/rule_test.php`).
+
 ## Modules
 
 | Namespace | Role |
