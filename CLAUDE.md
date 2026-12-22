@@ -30,7 +30,8 @@ try it by hand: `testing-instructions.md`.
 - PHP: `tests/` (PHPUnit) and `tests/behat/` (generator entity `local_flow > paths`). Editor: from `editor/`, `npx vitest run test/<name>.test.ts`.
 - Browser: `npm run e2e -- <name>` in `editor/` (env `LF_BASE_URL`, `LF_RESET`, `LF_CHROMIUM`), on a fresh site: path tests build and delete their
   own demo path, the page check sets the course index open and closed.
-- Nothing runs these at night, so run the file of the part you touched, and look at the screen at a phone width too.
+- Run the file of the part you touched, and look at the screen at a phone width too. The nightly runs the PHP and editor suites, not the
+  browser ones.
 
 ## Gotchas
 - xyflow: rebuilt node objects must keep `measured`, or handles and edges vanish. A wide map opens at 0.75 from its left
