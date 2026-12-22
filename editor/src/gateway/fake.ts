@@ -85,6 +85,10 @@ export class FakeGateway implements FlowGateway {
     return this.courses.filter((c) => c.name.toLowerCase().includes(q));
   }
 
+  async readCourses(ids: number[]): Promise<FoundCourse[]> {
+    return this.courses.filter((c) => ids.includes(c.id));
+  }
+
   async searchPeople(pathid: number, query: string, courseid = 0): Promise<Person[]> {
     this.calls.push(`people ${pathid} ${query} ${courseid}`);
     const q = query.toLowerCase();

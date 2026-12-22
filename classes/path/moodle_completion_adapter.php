@@ -53,8 +53,8 @@ final class moodle_completion_adapter implements completion_port {
         $completion = new \completion_info(get_course($courseid));
         foreach ($cms as $cm) {
             $tracked = $completion->is_enabled($cm) != COMPLETION_TRACKING_NONE;
-            $activities[] = ['id' => (int) $cm->id, 'name' => $cm->get_formatted_name(), 'modname' => $cm->modname,
-                'icon' => module_icon::of($cm), 'tracked' => $tracked,
+            $activities[] = ['id' => (int) $cm->id, 'name' => $cm->get_formatted_name(['escape' => false]),
+                'modname' => $cm->modname, 'icon' => module_icon::of($cm), 'tracked' => $tracked,
                 'conditions' => $tracked ? $this->conditions($completion, $cm, (int) $USER->id) : [],
                 'url' => (new \moodle_url('/course/modedit.php', ['update' => $cm->id]))->out(false)];
         }

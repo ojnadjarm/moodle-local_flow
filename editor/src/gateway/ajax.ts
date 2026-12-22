@@ -52,6 +52,10 @@ export class AjaxGateway implements FlowGateway {
     return this.call('local_flow_search_courses', { query, contextid });
   }
 
+  readCourses(ids: number[], contextid: number): Promise<FoundCourse[]> {
+    return this.call('local_flow_search_courses', { query: '', contextid, ids });
+  }
+
   searchPeople(pathid: number, query: string, courseid = 0, contextid = 0): Promise<Person[]> {
     return this.call('local_flow_search_people', { pathid, query, courseid, contextid });
   }

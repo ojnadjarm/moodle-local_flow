@@ -95,7 +95,8 @@ final class lock_gate implements course_gate {
                 !enrol_is_enabled('self') => get_string('refused:lockselfoff', 'local_flow'),
                 default => '',
             };
-            $wants[] = ['kind' => lock_instance::KIND, 'targetid' => (int) $course->id, 'label' => format_string($course->fullname),
+            $wants[] = ['kind' => lock_instance::KIND, 'targetid' => (int) $course->id,
+                'label' => format_string($course->fullname, true, ['escape' => false]),
                 'after' => lock_instance::with_path($writer->current((int) $course->id), $path->id, $want),
                 'courseid' => (int) $course->id, 'refused' => $refused];
         }

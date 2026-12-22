@@ -90,7 +90,7 @@ final class lock_enrolment {
      */
     public function add(int $courseid, int $pathid, string $mode): void {
         $path = $this->repository->get($pathid);
-        $name = get_string('lock:instancename', 'local_flow', format_string($path?->name ?? ''));
+        $name = get_string('lock:instancename', 'local_flow', $path?->name ?? '');
         enrol_get_plugin('self')->add_instance(get_course($courseid), [
             'status' => ENROL_INSTANCE_ENABLED, 'name' => \core_text::substr($name, 0, 255),
             'roleid' => (int) array_key_first(get_archetype_roles('student')),
@@ -297,7 +297,8 @@ final class lock_enrolment {
     private function notify(flow $path, int $courseid, int $userid): void {
         $course = get_course($courseid);
         $context = \context_course::instance($courseid);
-        $a = ['course' => format_string($course->fullname, true, ['context' => $context]), 'path' => format_string($path->name)];
+        $a = ['course' => format_string($course->fullname, true, ['context' => $context, 'escape' => false]),
+            'path' => format_string($path->name, true, ['escape' => false])];
         $url = new \moodle_url('/course/view.php', ['id' => $courseid]);
         $message = new \core\message\message();
         $message->component = 'local_flow';

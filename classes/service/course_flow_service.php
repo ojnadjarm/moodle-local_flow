@@ -75,11 +75,11 @@ final class course_flow_service {
         $flow = (new course_flow())->load($this->port);
         $courseid = $this->port->courseid();
         $groups = array_values(array_map(
-            fn($g) => ['id' => (int) $g->id, 'name' => format_string($g->name)],
+            fn($g) => ['id' => (int) $g->id, 'name' => format_string($g->name, true, ['escape' => false])],
             groups_get_all_groups($courseid)
         ));
         $groupings = array_values(array_map(
-            fn($g) => ['id' => (int) $g->id, 'name' => format_string($g->name)],
+            fn($g) => ['id' => (int) $g->id, 'name' => format_string($g->name, true, ['escape' => false])],
             groups_get_all_groupings($courseid)
         ));
         $history = array_map(fn($r) => ['id' => (int) $r->id, 'summary' => $r->summary, 'time' => (int) $r->timecreated,

@@ -148,7 +148,8 @@ final class lock_instance implements target_writer {
                 default => false,
             };
             if ($open) {
-                $names[] = enrol_get_plugin($instance->enrol)->get_instance_name($instance);
+                $name = enrol_get_plugin($instance->enrol)->get_instance_name($instance);
+                $names[] = html_entity_decode($name, ENT_QUOTES | ENT_HTML5);
             }
         }
         return $names;

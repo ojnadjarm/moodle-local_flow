@@ -29,13 +29,22 @@ namespace local_flow;
  */
 class hook_callbacks {
     /**
+     * Whether the tables and capabilities exist: core calls the hooks as soon as the files are there.
+     *
+     * @return bool
+     */
+    private static function installed(): bool {
+        return (bool) get_config('local_flow', 'version');
+    }
+
+    /**
      * Adds "My paths" to the primary navigation for users who take a path.
      *
      * @param \core\hook\navigation\primary_extend $hook Hook
      */
     public static function primary_extend(\core\hook\navigation\primary_extend $hook): void {
         global $USER;
-        if (!isloggedin() || isguestuser() || !(new path\path_reader())->takes_any((int) $USER->id)) {
+        if (!self::installed() || !isloggedin() || isguestuser() || !(new path\path_reader())->takes_any((int) $USER->id)) {
             return;
         }
         $hook->get_primaryview()->add(
@@ -55,7 +64,7 @@ class hook_callbacks {
     public static function secondary_extend(\core\hook\navigation\secondary_extend $hook): void {
         global $PAGE, $SITE;
         $course = $PAGE->course;
-        if (!$course || $course->id == $SITE->id || $PAGE->context->contextlevel != CONTEXT_COURSE) {
+        if (!self::installed() || !$course || $course->id == $SITE->id || $PAGE->context->contextlevel != CONTEXT_COURSE) {
             return;
         }
         if (!has_capability('local/flow:edit', \context_course::instance($course->id))) {

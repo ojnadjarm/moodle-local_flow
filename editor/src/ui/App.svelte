@@ -27,6 +27,7 @@
   import { validate } from '../model/validate';
   import type { EditorConfig } from '../main';
   import { conflictKeys, iconOf, losing, nameOf, rows } from './viewmodel';
+  import { onReturn } from './onreturn';
   import { t } from '../strings';
 
   let { config, gateway, confirm = moodleConfirm }: { config: EditorConfig; gateway: FlowGateway; confirm?: Confirm } = $props();
@@ -80,6 +81,12 @@
   $effect(() => {
     gateway.load(config.scope, config.id, config.contextid).then(start).catch((e: Error) => (error = e.message));
   });
+
+  $effect(() => onReturn(async () => {
+    if (!loaded || wizard) return;
+    if (!path) loaded.targets = (await gateway.load(config.scope, config.id)).targets;
+    else if (loaded.courses?.length) loaded.courses = await gateway.readCourses(loaded.courses.map((c) => c.id), loaded.flow.contextid);
+  }));
 
   const dispatch = (cmd: Command): void => {
     if (readonly || !store) return;

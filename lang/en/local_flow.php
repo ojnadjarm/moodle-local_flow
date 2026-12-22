@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['adminpaths'] = 'Path flow: paths of courses';
 $string['confirmdelete'] = 'Delete the path “{$a}”? What it changed in its courses and still owns is removed; everything else stays.';
 $string['confirmdeletecohort'] = 'Delete the path “{$a->path}”? What it changed in its courses and still owns is removed, and it also deletes the cohort “{$a->cohort}” it created; everything else stays.';
 $string['courseflow'] = 'Course flow';

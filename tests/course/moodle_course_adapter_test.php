@@ -76,18 +76,20 @@ final class moodle_course_adapter_test extends \advanced_testcase {
      * Activities carry the icon and purpose the course page draws; sections carry none.
      */
     public function test_targets_carry_module_icon(): void {
+        global $OUTPUT;
         $this->resetAfterTest();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['numsections' => 1]);
         $page = $gen->create_module('page', ['course' => $course->id, 'section' => 1]);
         $quiz = $gen->create_module('quiz', ['course' => $course->id, 'section' => 1]);
         $modinfo = get_fast_modinfo($course->id);
+        $core = \core_course\output\activity_icon::from_cm_info($modinfo->get_cm($page->cmid))->export_for_template($OUTPUT);
 
         $targets = array_column((new moodle_course_adapter($course->id))->targets(), null, 'key');
         $this->assertSame([
             'url' => $modinfo->get_cm($page->cmid)->get_icon_url()->out(false),
             'purpose' => MOD_PURPOSE_CONTENT,
-            'iconclass' => 'activityicon icon',
+            'iconclass' => $core['iconclass'],
             'branded' => false,
             'title' => 'Page',
         ], $targets['cm:' . $page->cmid]['icon']);

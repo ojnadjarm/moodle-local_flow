@@ -10,6 +10,8 @@ export interface FlowGateway {
   savePath(id: number, contextid: number, flow: Partial<Flow>): Promise<number>;
   deletePath(id: number): Promise<ApplyResult>;
   searchCourses(query: string, contextid: number): Promise<FoundCourse[]>;
+  /** Courses already picked, as Moodle has them now. */
+  readCourses(ids: number[], contextid: number): Promise<FoundCourse[]>;
   /** People matching the words, or the learners of a course when courseid is set. */
   searchPeople(pathid: number, query: string, courseid?: number, contextid?: number): Promise<Person[]>;
 }

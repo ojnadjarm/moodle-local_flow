@@ -39,6 +39,7 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
 #[CoversClass(save_path::class)]
 #[CoversClass(delete_path::class)]
 #[CoversClass(search_courses::class)]
+#[CoversClass(get_flow::class)]
 final class path_functions_test extends \externallib_advanced_testcase {
     /**
      * A course creator saves, finds only editable courses, and deletes; a student cannot.
@@ -48,7 +49,7 @@ final class path_functions_test extends \externallib_advanced_testcase {
         $this->resetAfterTest();
         $gen = $this->getDataGenerator();
         $mine = $gen->create_course(['fullname' => 'Welcome aboard']);
-        $gen->create_course(['fullname' => 'Welcome party']);
+        $party = $gen->create_course(['fullname' => 'Welcome party']);
         $quiz = $gen->create_module('quiz', ['course' => $mine->id]);
         $creator = $gen->create_user();
         $creatorrole = $DB->get_field('role', 'id', ['shortname' => 'coursecreator']);
@@ -66,6 +67,9 @@ final class path_functions_test extends \externallib_advanced_testcase {
             $found[0]['activities'][0]['icon']['url']
         );
         $this->assertSame(MOD_PURPOSE_ASSESSMENT, $found[0]['activities'][0]['icon']['purpose']);
+
+        $again = search_courses::execute('', 0, [$mine->id, $party->id]);
+        $this->assertSame([(int) $mine->id], array_column($again, 'id'));
 
         $json = json_encode(['name' => 'Starters', 'steps' => [['kind' => 'course', 'instanceid' => $mine->id, 'gates' => [],
             'sortorder' => 0]]]);
@@ -86,5 +90,28 @@ final class path_functions_test extends \externallib_advanced_testcase {
         $this->setUser($creator);
         delete_path::execute($saved['id']);
         $this->assertNull((new flow_repository())->get($saved['id']));
+    }
+
+    /**
+     * Names reach the editor as plain text: an ampersand is not an entity.
+     */
+    public function test_names_are_plain(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $gen = $this->getDataGenerator();
+        $category = $gen->create_category(['name' => 'People & Culture']);
+        $course = $gen->create_course(['fullname' => 'Safety & you', 'shortname' => 'S&Y', 'category' => $category->id]);
+        $gen->create_module('page', ['course' => $course->id, 'name' => 'Q&A']);
+        course_update_section($course, get_fast_modinfo($course)->get_section_info(1), ['name' => 'Do & say']);
+
+        $found = search_courses::execute('Safety', 0)[0];
+        $this->assertSame(
+            ['Safety & you', 'S&Y', 'People & Culture', 'Q&A'],
+            [$found['name'], $found['shortname'], $found['category'], $found['activities'][0]['name']]
+        );
+        $flow = json_decode(get_flow::execute('course', $course->id)['json'], true);
+        $names = array_column($flow['targets'], 'name');
+        $this->assertContains('Do & say', $names);
+        $this->assertContains('Q&A', $names);
     }
 }

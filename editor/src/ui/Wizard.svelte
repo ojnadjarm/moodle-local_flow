@@ -12,9 +12,10 @@
   import { hasWho } from '../model/who';
   import type { FlowGateway } from '../gateway/gateway';
   import type { Loaded, PlannedWrite } from '../model/types';
-  import { SCREENS, addCourse, blockers, moveCourse, startWizard, wizardFlow, type Shape } from '../model/wizard';
+  import { SCREENS, addCourse, blockers, moveCourse, refreshCourses, startWizard, wizardFlow, type Shape } from '../model/wizard';
   import { defaultRule } from '../model/finished';
   import { day, health, losing } from './viewmodel';
+  import { onReturn } from './onreturn';
   import { untrack } from 'svelte';
   import { t } from '../strings';
 
@@ -90,6 +91,9 @@
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   });
+  $effect(() => onReturn(async () => {
+    if (wz.courses.length) wz = refreshCourses(wz, await gateway.readCourses(wz.courses.map((c) => c.id), loaded.flow.contextid));
+  }));
   const setWho = (cmd: Command): void => {
     if (cmd.type === 'people') wz = { ...wz, people: cmd.people, cohortid: cmd.cohortid ?? wz.cohortid };
     else if (cmd.type === 'cohort') wz = { ...wz, cohortid: cmd.cohortid };

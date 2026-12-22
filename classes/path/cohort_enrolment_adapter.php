@@ -67,9 +67,9 @@ final class cohort_enrolment_adapter implements enrolment_port {
     public function cohort_name(int $cohortid): string {
         global $DB;
         if ($cohortid === path_cohort::PENDING) {
-            return format_string($this->pending);
+            return format_string($this->pending, true, ['escape' => false]);
         }
-        return format_string((string) $DB->get_field('cohort', 'name', ['id' => $cohortid]));
+        return format_string((string) $DB->get_field('cohort', 'name', ['id' => $cohortid]), true, ['escape' => false]);
     }
 
     #[\Override]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gatesOf, stepOf } from '../src/model/graph';
 import { validate } from '../src/model/validate';
-import { addCourse, blockers, moveCourse, startWizard, wizardFlow, type WizardState } from '../src/model/wizard';
+import { addCourse, blockers, moveCourse, refreshCourses, startWizard, wizardFlow, type WizardState } from '../src/model/wizard';
 import { course, pathFlow } from './fixtures';
 
 const empty = () => {
@@ -27,6 +27,15 @@ describe('path wizard', () => {
     state = { ...state, rules: { 1: { type: 'activities', cmids: [] } } };
     expect(blockers(state, 'finished')).toEqual([['ui:issue:nothingcounts', 'Basics']]);
     expect(blockers({ ...state, cohortid: 0 }, 'who')).toEqual([['ui:nocohort', '']]);
+  });
+
+  it('takes in completion set in Moodle meanwhile, and keeps a rule picked by hand', () => {
+    let state = addCourse(addCourse(startWizard(empty()), course(1, 'Basics', 2, [0, 1])), course(2, 'Tools', 3));
+    state = { ...state, rules: { ...state.rules, 2: { type: 'activities', cmids: [201] } } };
+    expect(blockers(state, 'finished')).toEqual([['ui:issue:nothingcounts', 'Basics']]);
+    state = refreshCourses(state, [course(1, 'Basics', 2, [1]), course(2, 'Tools', 3)]);
+    expect(blockers(state, 'finished')).toEqual([]);
+    expect(state.rules).toEqual({ 1: { type: 'activities', cmids: [100] }, 2: { type: 'activities', cmids: [201] } });
   });
 
   it('builds a linear path in the chosen order with picked activities and dates', () => {

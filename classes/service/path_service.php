@@ -155,20 +155,33 @@ final class path_service {
      *
      * @param string $query Search words
      * @param int $limit Most results
+     * @param int[] $ids Course ids, to read these courses instead of searching
      * @return array[] Each: course_info() plus shortname and category
      */
-    public function search_courses(string $query, int $limit = 20): array {
-        $courses = \core_course_category::search_courses(
-            ['search' => $query],
-            ['limit' => $limit],
-            ['moodle/course:update']
-        );
+    public function search_courses(string $query, int $limit = 20, array $ids = []): array {
+        global $DB;
+        if ($ids) {
+            $courses = array_filter(
+                $DB->get_records_list('course', 'id', $ids),
+                fn($c) => has_capability('moodle/course:update', \context_course::instance($c->id))
+            );
+        } else {
+            $courses = \core_course_category::search_courses(
+                ['search' => $query],
+                ['limit' => $limit],
+                ['moodle/course:update']
+            );
+        }
         $result = [];
         foreach ($courses as $course) {
             $context = \context_course::instance($course->id);
             $result[] = $this->course_info(get_course($course->id)) + [
-                'shortname' => format_string($course->shortname, true, ['context' => $context]),
-                'category' => format_string(\core_course_category::get($course->category, IGNORE_MISSING, true)?->name ?? ''),
+                'shortname' => format_string($course->shortname, true, ['context' => $context, 'escape' => false]),
+                'category' => format_string(
+                    \core_course_category::get($course->category, IGNORE_MISSING, true)?->name ?? '',
+                    true,
+                    ['escape' => false]
+                ),
             ];
         }
         return $result;
@@ -238,7 +251,8 @@ final class path_service {
     public function course_info(\stdClass $course): array {
         return [
             'id' => (int) $course->id,
-            'name' => format_string($course->fullname, true, ['context' => \context_course::instance($course->id)]),
+            'name' => format_string($course->fullname, true, ['context' => \context_course::instance($course->id),
+                'escape' => false]),
             'startdate' => (int) $course->startdate,
             'enddate' => (int) $course->enddate,
             'health' => $this->completion->health($course->id),
@@ -290,7 +304,7 @@ final class path_service {
             if (!$course) {
                 continue;
             }
-            $label = format_string($course->fullname);
+            $label = format_string($course->fullname, true, ['escape' => false]);
             $dates = array_filter([
                 'startdate' => $step->gates_of(gate::STARTS)[0]->time ?? null,
                 'enddate' => $step->gates_of(gate::ENDS)[0]->time ?? null,

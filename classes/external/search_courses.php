@@ -45,6 +45,12 @@ class search_courses extends external_api {
         return new external_function_parameters([
             'query' => new external_value(PARAM_TEXT, 'Search words'),
             'contextid' => new external_value(PARAM_INT, 'Category or system context the path lives in', VALUE_DEFAULT, 0),
+            'ids' => new external_multiple_structure(
+                new external_value(PARAM_INT, 'Course id'),
+                'Read these courses again instead of searching',
+                VALUE_DEFAULT,
+                []
+            ),
         ]);
     }
 
@@ -53,13 +59,15 @@ class search_courses extends external_api {
      *
      * @param string $query Search words
      * @param int $contextid Context id
+     * @param int[] $ids Course ids, to read these courses instead of searching
      * @return array
      */
-    public static function execute(string $query, int $contextid): array {
-        $params = self::validate_parameters(self::execute_parameters(), ['query' => $query, 'contextid' => $contextid]);
+    public static function execute(string $query, int $contextid, array $ids = []): array {
+        $params = self::validate_parameters(self::execute_parameters(), ['query' => $query, 'contextid' => $contextid,
+            'ids' => $ids]);
         $context = $params['contextid'] ? \context::instance_by_id($params['contextid']) : \context_system::instance();
         self::validate_context(path_service::require_manage($context));
-        return (new path_service())->search_courses($params['query']);
+        return (new path_service())->search_courses($params['query'], ids: $params['ids']);
     }
 
     /**

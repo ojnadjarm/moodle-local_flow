@@ -34,6 +34,17 @@ export const addCourse = (state: WizardState, course: CourseInfo): WizardState =
   state.courses.some((c) => c.id === course.id) ? state
     : { ...state, courses: [...state.courses, course], rules: { ...state.rules, [course.id]: defaultRule(course) } };
 
+/** Takes in courses read again from Moodle; one that nothing could finish before gets its default rule. */
+export const refreshCourses = (state: WizardState, read: CourseInfo[]): WizardState => {
+  const rules = { ...state.rules };
+  const courses = state.courses.map((old) => {
+    const course = read.find((c) => c.id === old.id) ?? old;
+    if (unfinishable(rules[old.id] ?? defaultRule(old), old)) rules[old.id] = defaultRule(course);
+    return course;
+  });
+  return { ...state, courses, rules };
+};
+
 /** Moves a course to a new place in the order. */
 export const moveCourse = (state: WizardState, id: number, to: number): WizardState => {
   const courses = state.courses.filter((c) => c.id !== id);

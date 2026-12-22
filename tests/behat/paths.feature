@@ -21,7 +21,7 @@ Feature: Managers keep the paths of courses
 
   Scenario: A manager finds Paths, leaves a new path unsaved, and deletes a saved one
     Given I log in as "manager1"
-    When I navigate to "Courses > Paths" in site administration
+    When I navigate to "Courses > Path flow: paths of courses" in site administration
     Then I should see "No paths yet"
     And I press "New path"
     And "[data-region='local-flow-editor']" "css_element" should exist

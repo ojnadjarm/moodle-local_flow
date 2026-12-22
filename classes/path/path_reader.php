@@ -122,7 +122,8 @@ final class path_reader {
             $rules[$id] = $finished->rule($id, $path->step('course:' . $id)->settings);
             $done[$id] = $finished->done($id, $rules[$id], $userid);
         }
-        $names = array_map(fn($c) => format_string($c->fullname, true, ['context' => \context_course::instance($c->id)]), $courses);
+        $names = array_map(fn($c) => format_string($c->fullname, true, ['context' => \context_course::instance($c->id),
+            'escape' => false]), $courses);
         $states = $this->state->states($path, $done, $names, $userid, time());
         $steps = [];
         $order = 0;
@@ -154,8 +155,8 @@ final class path_reader {
                 $edges[] = ['from' => (int) $from, 'to' => (int) $to, 'kind' => $edge->kind];
             }
         }
-        return ['id' => $path->id, 'name' => format_string($path->name), 'enforced' => $enforced, 'steps' => $steps,
-            'edges' => $edges];
+        return ['id' => $path->id, 'name' => format_string($path->name, true, ['escape' => false]), 'enforced' => $enforced,
+            'steps' => $steps, 'edges' => $edges];
     }
 
     /**

@@ -105,7 +105,7 @@ final class path_cohort {
         }
         $rows = $DB->get_records_select('cohort', implode(' OR ', $where), $params, 'name, idnumber', 'id, name, contextid');
         return array_values(array_map(fn($c) => ['id' => (int) $c->id,
-            'name' => format_string($c->name, true, ['context' => $c->contextid])], $rows));
+            'name' => format_string($c->name, true, ['context' => $c->contextid, 'escape' => false])], $rows));
     }
 
     /**
@@ -138,7 +138,7 @@ final class path_cohort {
         }
         $identity = \core_user\fields::get_identity_fields(\context_system::instance(), false);
         return array_values(array_map(fn($u) => ['id' => (int) $u->id, 'name' => fullname($u),
-            'detail' => s((string) ($identity ? ($u->{$identity[0]} ?? '') : ''))], \core_user::search($query, null, $limit)));
+            'detail' => (string) ($identity ? ($u->{$identity[0]} ?? '') : '')], \core_user::search($query, null, $limit)));
     }
 
     /**

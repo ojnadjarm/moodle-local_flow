@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 if ($hassiteconfig || has_capability('local/flow:managepaths', context_system::instance())) {
     $ADMIN->add('courses', new admin_externalpage(
         'local_flow_paths',
-        new lang_string('paths', 'local_flow'),
+        new lang_string('adminpaths', 'local_flow'),
         new moodle_url('/local/flow/paths.php'),
         'local/flow:managepaths'
     ));
