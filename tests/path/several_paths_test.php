@@ -34,6 +34,7 @@ use local_flow\store\flow_repository;
 use local_flow\template\registry;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -555,8 +556,12 @@ final class several_paths_test extends \advanced_testcase {
 
     /**
      * Uninstalling lets go of the locks and cohorts: the same people stay in, and a new path cannot pick the old ones up.
+     *
+     * @param bool $uninstall The plugin goes, or only the path did
      */
-    public function test_leftovers(): void {
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_leftovers(bool $uninstall): void {
         global $DB;
         $courses = [$a, $b] = $this->courses('AB');
         $student = $this->getDataGenerator()->create_user();
@@ -569,8 +574,10 @@ final class several_paths_test extends \advanced_testcase {
 
         leftovers::release(false);
         $this->assertNotNull((new lock_enrolment())->instance($b->id, $id));
-        (new flow_repository())->delete($id);
-        leftovers::release(false);
+        if (!$uninstall) {
+            (new flow_repository())->delete($id);
+        }
+        leftovers::release($uninstall);
         $this->assertSame([], (new lock_enrolment())->instances($b->id));
         $this->assertNull((new path_cohort())->find($id));
         $this->assertSame('AB', $this->enters($student, $courses));
