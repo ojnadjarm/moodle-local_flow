@@ -42,14 +42,15 @@ final class waiting_dialog {
     public static function run(\stdClass $function, array $params): mixed {
         $locks = new lock_enrolment();
         if ($function->name === 'core_get_fragment' && [$params[0], $params[1]] === ['enrol', 'user_enrolment_form']) {
+            // Moodle's own first: it checks access and sets up the page.
+            $reply = call_user_func_array([$function->classname, $function->methodname], $params);
             $args = array_column($params[3], 'value', 'name');
             $turn = $locks->turn((int) ($args['ueid'] ?? 0));
             if ($turn) {
                 parse_str((string) json_decode($args['formdata'] ?? ''), $sent);
-                $reply = call_user_func_array([$function->classname, $function->methodname], $params);
                 $reply['html'] = self::ask($reply['html'], $turn['path'], (bool) ($sent[self::FIELD] ?? $turn['out']));
-                return $reply;
             }
+            return $reply;
         } else if ($function->name === 'core_enrol_submit_user_enrolment_form') {
             parse_str($params[0], $sent);
             if (isset($sent[self::FIELD])) {

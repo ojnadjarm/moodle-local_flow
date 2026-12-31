@@ -161,6 +161,8 @@ final class suspended_test extends \advanced_testcase {
      * @return string Its HTML
      */
     private function open_dialog(\stdClass $course, \stdClass $user): string {
+        global $PAGE;
+        $PAGE = new \moodle_page();
         $params = ['enrol', 'user_enrolment_form', \context_course::instance($course->id)->id,
             [['name' => 'ueid', 'value' => $this->enrolment($course, $user)->id]]];
         $service = (object) ['name' => 'core_get_fragment', 'classname' => self::class, 'methodname' => 'fragment'];
@@ -177,7 +179,11 @@ final class suspended_test extends \advanced_testcase {
      * @return array
      */
     public static function fragment(string $component, string $callback, int $contextid, array $args): array {
+        global $PAGE;
         $args = array_column($args, 'value', 'name') + ['context' => \context::instance_by_id($contextid)];
+        $used = (new \ReflectionProperty(\moodle_page::class, '_context'))->getValue($PAGE);
+        self::assertNull($used, 'Moodle sets the page up before anything of the path is read');
+        $PAGE->set_context($args['context']);
         return ['html' => component_callback($component, 'output_fragment_' . $callback, [$args])];
     }
 
