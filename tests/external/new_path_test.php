@@ -80,8 +80,8 @@ final class new_path_test extends \externallib_advanced_testcase {
         $this->assertCount(1, $paths);
         $this->assertSame($paths[0]->id, $result['id']);
         $this->assertSame('Starters', $paths[0]->name);
-        $this->assertTrue($DB->record_exists('enrol', ['courseid' => $course->id, 'enrol' => 'cohort',
-            'customint1' => $cohort->id]));
+        $this->assertTrue($DB->record_exists('enrol', ['courseid' => $course->id, 'enrol' => 'self',
+            'customint8' => $paths[0]->id]));
 
         $student = $gen->create_and_enrol($course, 'student');
         $this->setUser($student);

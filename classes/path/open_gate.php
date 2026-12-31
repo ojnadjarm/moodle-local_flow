@@ -28,7 +28,7 @@ use local_flow\model\flow;
 use local_flow\model\step;
 
 /**
- * Order is guidance only: nothing is enforced, and a lock the path set before is taken away.
+ * Order is guidance only: every course is open to the path's cohort from the start.
  */
 final class open_gate implements course_gate {
     /** @var string Policy name. */
@@ -41,7 +41,7 @@ final class open_gate implements course_gate {
 
     #[\Override]
     public function plan(flow $path): array {
-        return lock_gate::wants($path, fn(step $step) => null);
+        return lock_gate::wants($path, fn(step $step) => self::POLICY);
     }
 
     #[\Override]

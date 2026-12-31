@@ -67,8 +67,8 @@ final class path_service_test extends \advanced_testcase {
             array_values(array_unique(array_map(fn($w) => $w->courseid, $writes)))
         );
         $kinds = array_map(fn($w) => $w->kind, array_filter($writes, fn($w) => $w->courseid == $courses[1]->id));
-        $this->assertSame(['course_field', 'enrol_instance'], array_values($kinds));
-        $field = array_values(array_filter($writes, fn($w) => $w->courseid == $courses[1]->id))[0];
+        $this->assertSame(['lock_instance', 'course_field'], array_values($kinds));
+        $field = array_values(array_filter($writes, fn($w) => $w->courseid == $courses[1]->id))[1];
         $this->assertStringContainsString('starts', $field->afterwords);
 
         $result = $service->apply($wanted, 2);

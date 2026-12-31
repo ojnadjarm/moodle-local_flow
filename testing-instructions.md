@@ -1,7 +1,7 @@
 # Testing Path flow
 
 Path flow lets a teacher put a course's sections and activities in order, and a manager put courses in order for a
-cohort. Everything it writes is plain Moodle (restrictions, completion, cohort enrolments, course dates), shown first in a review.
+cohort. Everything it writes is plain Moodle (restrictions, completion, enrolments, course dates), shown first in a review.
 
 ## 1. Set up the demo (2 minutes)
 

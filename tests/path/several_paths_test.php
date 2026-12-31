@@ -375,7 +375,7 @@ final class several_paths_test extends \advanced_testcase {
         $service = new path_service();
         $this->assertSame([], $service->undo($one->id, 2)['skipped']);
         $locks = new lock_enrolment();
-        $this->assertNull($locks->instance($b->id, $one->id));
+        $this->assertSame(open_gate::POLICY, $locks->instance($b->id, $one->id)->mode);
         $this->assertNotNull($locks->instance($a->id, $three->id));
         $this->assertSame([], $service->undo($three->id, 2)['skipped']);
         $this->assertSame('AB', $this->enters($student, $courses));
@@ -564,8 +564,8 @@ final class several_paths_test extends \advanced_testcase {
         $two = $this->path('Two', [$b], open_gate::POLICY, $this->cohort($student));
         $this->mark($a, $student);
         $this->assertSame([[1, 1], [0, 1]], array_map(fn($p) => [$p['done'], $p['total']], api::paths_for_user($student->id)));
-        $enrol = $DB->get_record('enrol', ['courseid' => $b->id, 'enrol' => 'cohort']);
-        enrol_get_plugin('cohort')->update_user_enrol($enrol, $student->id, ENROL_USER_SUSPENDED);
+        $enrol = (new lock_enrolment())->instance($b->id, $two->id);
+        enrol_get_plugin('self')->update_user_enrol($enrol, $student->id, ENROL_USER_SUSPENDED);
         $this->assertSame('A done', $this->says($one, $student));
         $this->assertSame('B locked', $this->says($two, $student));
         $reason = api::path_graph($two->id, $student->id)['steps'][0]['reason'];

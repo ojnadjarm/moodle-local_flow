@@ -30,7 +30,7 @@ a course's own flow (sections and activities) and a path of courses.
 - **Paths** (`paths.php`, `path.php`, category or site, `local/flow:managepaths`): a 4-screen wizard (name and shape, courses,
   finished when, who and when) or the editor; **New path** stores nothing: the wizard opens on `path.php?contextid=` (id 0,
   `get_flow`/`preview_flow`/`apply_flow`/`search_people` take `contextid`) and its first Save creates the path in the same
-  transaction as its writes, then the page moves to `?id=` (T2702); writes one cohort enrolment per course, the lock and course dates. Who is
+  transaction as its writes, then the page moves to `?id=` (T2702); writes its own enrolment per course (a lock, or open from the start) and course dates. Who is
   always a cohort: **Create a cohort** (user search, "Add everyone learning in" a course) makes the path's own cohort on Save
   (`path\path_cohort`: system context, idnumber `local_flow_path_<id>`, component `local_flow`, name = path name), keeps its
   members and name in step, and deletes it with the path (never a cohort it did not make); needs `moodle/cohort:manage` +
@@ -45,18 +45,21 @@ a course's own flow (sections and activities) and a path of courses.
   selection; a pan, marquee, zoom or inspector click does not. **Finished when** reads Moodle and never writes it (T2677): "Course completion" (the course's own
   criteria) or picked activities that have completion conditions; the others show greyed with a link to their settings.
 - **Next course lock** (path setting, default Hidden): Open = order only; Hidden = enrolled but suspended until the previous
-  course is finished; Not enrolled = no enrolment until then. Both use one closed `enrol_self` instance per path and
-  course (`lock_enrolment`, marked `customchar1=local_flow`); unlock on `course_completed` / activity completion events
+  course is finished; Not enrolled = no enrolment until then. Every course of a path, locked or open, has one closed
+  `enrol_self` instance per path (`lock_enrolment`, marked `customchar1=local_flow`); unlock on `course_completed` / activity completion events
   (with a "course opened" notification), cohort changes and the hourly `sync_locks` task.
 - **My paths** (`mypaths.php`, primary nav only for users in a path): courses in order with Done / Up next / Later chips,
   progress, one Continue; a course Moodle keeps the student out of shows **Locked** and why, with Open it is **Later**.
 - **Several paths**: a path with a cohort is taken by that cohort only, one without by who learns in all of its courses. Moodle's
   answer on access decides: a course open through any path or enrolment is open on every path (**Open**) and is told once;
   a lock never closes a course again once it opened for a learner, and who leaves the cohort is taken out of the lock the way
-  the site's cohort enrolment does it (`enrol_cohort/unenrolaction`). Suspensions the path makes are listed in
-  `local_flow_waiting`; any other in its lock is a teacher's and the path leaves it. Two
+  the site's cohort enrolment does it (`enrol_cohort/unenrolaction`). Two
   paths may write to one course: each takes back only its own part (`shared_target`), and a cohort enrolment another path
   lives on is handed over to it (`enrol_instance::other_user`).
+- **Suspended by a teacher** (Participants page): out until the teacher makes them Active. Suspensions the path makes are listed
+  in `local_flow_waiting`; any other is a teacher's: the path leaves it, also after leaving the cohort and coming back, and opens no
+  second way in beside one in another enrolment. Who waits for their turn is suspended already, so the Edit enrolment dialog
+  gets a tick, "Keep this learner out when their turn comes" (`waiting_dialog`); the bulk edit to Suspended does the same.
 - **Uninstall** (`leftovers`): locks and path cohorts become plain Moodle ones; everybody stays in as they are.
 - Every write goes through **Save** (top bar, Ctrl+S; enabled with unsaved edits or drift and no issues,
   otherwise greyed with the reason; `model/save.ts`): a preview, Moodle's confirm modal (with learners who lose access),

@@ -62,5 +62,9 @@ function xmldb_local_flow_upgrade($oldversion) {
         \core\task\manager::queue_adhoc_task(new \local_flow\task\mark_waiting(), true);
         upgrade_plugin_savepoint(true, 2026123102, 'local', 'flow');
     }
+    if ($oldversion < 2026123103) {
+        \core\task\manager::queue_adhoc_task(new \local_flow\task\own_enrolments(), true);
+        upgrade_plugin_savepoint(true, 2026123103, 'local', 'flow');
+    }
     return true;
 }

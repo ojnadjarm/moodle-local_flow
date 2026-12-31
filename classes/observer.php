@@ -78,7 +78,7 @@ final class observer {
     }
 
     /**
-     * Criteria or a cohort enrolment changed by hand in a course: its paths are flagged.
+     * Criteria, a cohort enrolment or a path's own enrolment changed by hand in a course: its paths are flagged.
      *
      * @param \core\event\base $event Event
      */
@@ -87,7 +87,10 @@ final class observer {
             return;
         }
         if ($event instanceof \core\event\enrol_instance_deleted && ($event->other['enrol'] ?? '') !== 'cohort') {
-            return;
+            $instance = $event->get_record_snapshot('enrol', $event->objectid);
+            if ($instance->enrol !== 'self' || $instance->customchar1 !== lock_enrolment::MARK) {
+                return;
+            }
         }
         $repository = new flow_repository();
         foreach ($repository->paths_with_course((int) $event->courseid) as $path) {
@@ -96,7 +99,7 @@ final class observer {
     }
 
     /**
-     * A deleted cohort flags the paths it took.
+     * A deleted cohort flags the paths it took, and their courses close for its members.
      *
      * @param \core\event\cohort_deleted $event Event
      */
@@ -105,6 +108,7 @@ final class observer {
         foreach ($repository->paths() as $path) {
             if ($path->cohortid === (int) $event->objectid) {
                 $repository->flag($path->id);
+                (new lock_enrolment())->sync_path($path->id);
             }
         }
     }
@@ -127,25 +131,30 @@ final class observer {
     }
 
     /**
-     * A suspension that ended is no longer the path's own: one that comes after it is somebody else's.
+     * A suspension that ended is no longer the path's own, nor is one saved again without a date, as the bulk edit of the
+     * Participants page does: somebody keeps the learner out.
      *
      * @param \core\event\base $event user_enrolment_updated or user_enrolment_deleted
      */
     public static function enrolment_changed(\core\event\base $event): void {
         global $DB;
-        if (!$DB->record_exists('user_enrolments', ['id' => $event->objectid, 'status' => ENROL_USER_SUSPENDED])) {
+        if (lock_enrolment::suspending((int) $event->objectid)) {
+            return;
+        }
+        $dated = 'id = ? AND status = ? AND (timestart > 0 OR timeend > 0)';
+        if (!$DB->record_exists_select('user_enrolments', $dated, [$event->objectid, ENROL_USER_SUSPENDED])) {
             $DB->delete_records('local_flow_waiting', ['userenrolmentid' => $event->objectid]);
         }
     }
 
     /**
-     * Someone joined or left a cohort: their place on locked paths taken by that cohort follows.
+     * Someone joined or left a cohort: their place on the paths taken by that cohort follows.
      *
      * @param \core\event\base $event cohort_member_added or cohort_member_removed
      */
     public static function cohort_member_changed(\core\event\base $event): void {
         foreach ((new flow_repository())->paths() as $path) {
-            if ($path->cohortid === (int) $event->objectid && $path->accesspolicy !== open_gate::POLICY) {
+            if ($path->cohortid === (int) $event->objectid) {
                 (new lock_enrolment())->sync_user($path, (int) $event->relateduserid, false);
             }
         }

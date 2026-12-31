@@ -132,7 +132,8 @@
   });
   const turningoff = $derived(!path && order === 'none' && loaded?.flow.mode === 'guided');
   const renamed = $derived(path && !!flow && flow.name !== loaded?.flow.name);
-  const repeople = $derived(path && !!flow && JSON.stringify(flow.people ?? null) !== JSON.stringify(loaded?.flow.people ?? null));
+  const repeople = $derived(path && !!flow && (flow.cohortid !== loaded?.flow.cohortid
+    || JSON.stringify(flow.people ?? null) !== JSON.stringify(loaded?.flow.people ?? null)));
   const applicable = $derived(turningoff || renamed || repeople || (writes ?? []).some((w) => !w.conflict && !w.refused));
   const pending = $derived(edits > 0 || (!!flow && flow.steps.some((s) => s.needsupdate)));
   const saving = $derived(saveState({ pending, issues: issues.length, busy, readonly }));

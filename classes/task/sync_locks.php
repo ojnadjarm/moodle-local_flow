@@ -25,11 +25,10 @@
 namespace local_flow\task;
 
 use local_flow\path\lock_enrolment;
-use local_flow\path\open_gate;
 use local_flow\store\flow_repository;
 
 /**
- * Brings every locked path's learners in line with Moodle's completion; events do it at once, this catches the rest.
+ * Brings every path's learners in line with Moodle's completion; events do it at once, this catches the rest.
  */
 class sync_locks extends \core\task\scheduled_task {
     #[\Override]
@@ -40,9 +39,7 @@ class sync_locks extends \core\task\scheduled_task {
     #[\Override]
     public function execute(): void {
         foreach ((new flow_repository())->paths() as $path) {
-            if ($path->accesspolicy !== open_gate::POLICY) {
-                (new lock_enrolment())->sync_path($path->id);
-            }
+            (new lock_enrolment())->sync_path($path->id);
         }
     }
 }

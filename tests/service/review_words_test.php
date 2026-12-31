@@ -27,7 +27,6 @@ namespace local_flow\service;
 use local_flow\path\cohort_enrolment_adapter;
 use local_flow\store\flow_repository;
 use local_flow\template\registry;
-use local_flow\write\enrol_instance;
 use local_flow\write\lock_instance;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -59,8 +58,8 @@ final class review_words_test extends \advanced_testcase {
         }
 
         $picked = $service->preview($service->wanted($path->id, ['people' => [$person->id]] + $path->to_array()));
-        $enrol = array_values(array_filter($picked, fn($w) => $w->kind === enrol_instance::KIND));
-        $this->assertCount(1, $enrol);
+        $enrol = array_values(array_filter($picked, fn($w) => $w->kind === lock_instance::KIND));
+        $this->assertCount(2, $enrol);
         $this->assertSame('Everyone in “Starters” (a new cohort)', $enrol[0]->afterwords);
         foreach ($picked as $write) {
             $this->assertStringNotContainsString('the people you picked', $write->afterwords);

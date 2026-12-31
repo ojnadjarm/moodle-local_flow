@@ -30,14 +30,18 @@ use local_flow\model\step;
 use local_flow\store\flow_repository;
 
 /**
- * Lock instances per course and path, and each learner's enrolment in them, worked out from Moodle's completion.
+ * A path's own enrolment instance per course, a lock or open from the start, and each learner's enrolment in it, worked out
+ * from Moodle's completion.
  */
 final class lock_enrolment {
     /** @var string Marks an enrolment instance as a path's lock (enrol.customchar1). */
     public const MARK = 'local_flow';
 
     /** @var array<string, int> Mode stored in enrol.customint7. */
-    private const MODES = [lock_gate::HIDDEN => 1, lock_gate::ENROL => 2];
+    private const MODES = [lock_gate::HIDDEN => 1, lock_gate::ENROL => 2, open_gate::POLICY => 3];
+
+    /** @var bool[] Suspensions the path is making, by user enrolment id. */
+    private static array $suspending = [];
 
     /**
      * Builds the lock enrolments.
@@ -82,26 +86,50 @@ final class lock_enrolment {
     }
 
     /**
-     * Adds a path's lock to a course: self enrolment, no sign-ups, the student role.
+     * Adds a path's enrolment to a course: self enrolment, no sign-ups, the student role, or where the course is open the
+     * site's role for cohort enrolments.
      *
      * @param int $courseid Course id
      * @param int $pathid Path id
      * @param string $mode Policy name
      */
     public function add(int $courseid, int $pathid, string $mode): void {
-        $path = $this->repository->get($pathid);
-        $name = get_string('lock:instancename', 'local_flow', $path?->name ?? '');
+        $roleid = $mode === open_gate::POLICY ? (int) get_config('enrol_cohort', 'roleid') : 0;
         enrol_get_plugin('self')->add_instance(get_course($courseid), [
-            'status' => ENROL_INSTANCE_ENABLED, 'name' => \core_text::substr($name, 0, 255),
-            'roleid' => (int) array_key_first(get_archetype_roles('student')),
-            'customint1' => 0, 'customint2' => 0, 'customint3' => 0, 'customint4' => 0, 'customint5' => 0, 'customint6' => 0,
-            'customint7' => self::MODES[$mode], 'customint8' => $pathid, 'customchar1' => self::MARK,
-            'enrolperiod' => 0, 'expirynotify' => 0,
-        ]);
+            'status' => ENROL_INSTANCE_ENABLED,
+            'roleid' => $roleid ?: (int) array_key_first(get_archetype_roles('student')),
+        ] + $this->fields($pathid, $mode));
     }
 
     /**
-     * Changes the mode of a lock instance.
+     * Makes another enrolment method of a course a path's own, open from the start, with the people in it.
+     *
+     * @param \stdClass $instance Instance
+     * @param int $pathid Path id
+     */
+    public function take_over(\stdClass $instance, int $pathid): void {
+        global $DB;
+        $DB->update_record('enrol', ['id' => $instance->id, 'enrol' => 'self', 'timemodified' => time()]
+            + $this->fields($pathid, open_gate::POLICY));
+    }
+
+    /**
+     * What makes a self enrolment a path's: no sign-ups, key, limit or welcome message.
+     *
+     * @param int $pathid Path id
+     * @param string $mode Policy name
+     * @return array
+     */
+    private function fields(int $pathid, string $mode): array {
+        $name = get_string('lock:instancename', 'local_flow', $this->repository->get($pathid)?->name ?? '');
+        return ['name' => \core_text::substr($name, 0, 255),
+            'customint1' => 0, 'customint2' => 0, 'customint3' => 0, 'customint4' => 0, 'customint5' => 0, 'customint6' => 0,
+            'customint7' => self::MODES[$mode], 'customint8' => $pathid, 'customchar1' => self::MARK,
+            'enrolperiod' => 0, 'expirynotify' => 0];
+    }
+
+    /**
+     * Changes the mode of an instance; a lock on a course that was open closes it for who has not reached it.
      *
      * @param \stdClass $instance Instance
      * @param string $mode Policy name
@@ -109,6 +137,25 @@ final class lock_enrolment {
     public function set_mode(\stdClass $instance, string $mode): void {
         global $DB;
         $DB->set_field('enrol', 'customint7', self::MODES[$mode], ['id' => $instance->id]);
+        $path = $this->repository->get((int) $instance->customint8);
+        $step = $path?->step('course:' . $instance->courseid);
+        if ($instance->mode !== open_gate::POLICY || !$step) {
+            return;
+        }
+        $plugin = enrol_get_plugin('self');
+        $rules = $this->rules($path);
+        $active = ['enrolid' => $instance->id, 'status' => ENROL_USER_ACTIVE];
+        foreach ($DB->get_fieldset('user_enrolments', 'userid', $active) as $userid) {
+            $done = [];
+            if ($this->opens($step, (int) $userid, $rules, $done)) {
+                continue;
+            }
+            if ($mode === lock_gate::HIDDEN) {
+                $this->suspend($instance, (int) $userid);
+            } else {
+                $plugin->unenrol_user($instance, $userid);
+            }
+        }
     }
 
     /**
@@ -171,7 +218,8 @@ final class lock_enrolment {
         $context = \context_course::instance($step->instanceid);
         $rules = $this->rules($path);
         $lock = $this->instance($step->instanceid, $path->id);
-        $active = ['enrolid' => $lock->id ?? 0, 'status' => ENROL_USER_ACTIVE];
+        $locked = $lock && $lock->mode !== open_gate::POLICY;
+        $active = ['enrolid' => $locked ? $lock->id : 0, 'status' => ENROL_USER_ACTIVE];
         $in = $DB->get_records_menu('user_enrolments', $active, '', 'userid, id');
         $lose = 0;
         foreach (array_slice($userids, 0, $cap) as $userid) {
@@ -209,6 +257,33 @@ final class lock_enrolment {
     }
 
     /**
+     * Suspends a learner as the path's own doing.
+     *
+     * @param \stdClass $instance Lock instance
+     * @param int $userid User id
+     */
+    private function suspend(\stdClass $instance, int $userid): void {
+        global $DB;
+        $ueid = (int) $DB->get_field('user_enrolments', 'id', ['enrolid' => $instance->id, 'userid' => $userid], MUST_EXIST);
+        // Moodle may deliver the event only after the mark is there.
+        self::$suspending[$ueid] = true;
+        enrol_get_plugin('self')->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
+        $this->suspended($instance, $userid);
+    }
+
+    /**
+     * Whether the change an event tells of is the path's own suspension; asked once per event.
+     *
+     * @param int $ueid User enrolment id
+     * @return bool
+     */
+    public static function suspending(int $ueid): bool {
+        $own = isset(self::$suspending[$ueid]);
+        unset(self::$suspending[$ueid]);
+        return $own;
+    }
+
+    /**
      * Marks a learner's suspension in a lock as the path's own, so that it may end it.
      *
      * @param \stdClass $instance Lock instance
@@ -217,7 +292,54 @@ final class lock_enrolment {
     private function suspended(\stdClass $instance, int $userid): void {
         global $DB;
         $ueid = $DB->get_field('user_enrolments', 'id', ['enrolid' => $instance->id, 'userid' => $userid], MUST_EXIST);
-        if (!$DB->record_exists('local_flow_waiting', ['userenrolmentid' => $ueid])) {
+        if (!$this->waits((int) $ueid)) {
+            $DB->insert_record('local_flow_waiting', ['userenrolmentid' => $ueid]);
+        }
+    }
+
+    /**
+     * Whether an enrolment is one the path itself suspended.
+     *
+     * @param int $ueid User enrolment id
+     * @return bool
+     */
+    private function waits(int $ueid): bool {
+        global $DB;
+        return $DB->record_exists('local_flow_waiting', ['userenrolmentid' => $ueid]);
+    }
+
+    /**
+     * Whether a learner suspended in a lock is kept out when their turn comes, or null where that is not the question:
+     * another enrolment, an active one, or a course they have already reached.
+     *
+     * @param int $ueid User enrolment id
+     * @return array|null Each: out, path (name)
+     */
+    public function turn(int $ueid): ?array {
+        global $DB;
+        $ue = $DB->get_record('user_enrolments', ['id' => $ueid, 'status' => ENROL_USER_SUSPENDED]);
+        $instance = $ue ? $DB->get_record('enrol', ['id' => $ue->enrolid, 'enrol' => 'self', 'customchar1' => self::MARK]) : null;
+        $path = $instance ? $this->repository->get((int) $instance->customint8) : null;
+        $step = $path?->step('course:' . $instance->courseid);
+        $done = [];
+        $locked = $step && (int) $instance->customint7 !== self::MODES[open_gate::POLICY];
+        if (!$locked || $this->opens($step, (int) $ue->userid, $this->rules($path), $done)) {
+            return null;
+        }
+        return ['out' => !$this->waits($ueid), 'path' => $path->name];
+    }
+
+    /**
+     * Keeps a learner who waits for their turn out when it comes, or lets them wait again.
+     *
+     * @param int $ueid User enrolment id
+     * @param bool $out Keep out
+     */
+    public function keep_out(int $ueid, bool $out): void {
+        global $DB;
+        if ($out) {
+            $DB->delete_records('local_flow_waiting', ['userenrolmentid' => $ueid]);
+        } else if (!$this->waits($ueid)) {
             $DB->insert_record('local_flow_waiting', ['userenrolmentid' => $ueid]);
         }
     }
@@ -278,10 +400,11 @@ final class lock_enrolment {
                 continue;
             }
             $active = $ue && (int) $ue->status === ENROL_USER_ACTIVE;
-            if ($ue && !$active && !$DB->record_exists('local_flow_waiting', ['userenrolmentid' => $ue->id])) {
+            if ($ue && !$active && !$this->waits((int) $ue->id)) {
                 continue;
             }
-            if ($this->opens($step, $userid, $rules, $done)) {
+            $opens = $instance->mode === open_gate::POLICY || $this->opens($step, $userid, $rules, $done);
+            if ($opens && ($active || !$this->held($instance, $userid))) {
                 $was = $active || !$notify || can_access_course(get_course($step->instanceid), $userid, '', true);
                 if (!$ue) {
                     $plugin->enrol_user($instance, $userid, $instance->roleid);
@@ -303,7 +426,29 @@ final class lock_enrolment {
     }
 
     /**
-     * Takes out a learner who left the path's cohort the way the site's cohort enrolment does.
+     * Whether a teacher suspended a learner in another enrolment of the course. Suspended at its end date, or in a method
+     * where nobody can suspend by hand, is not a teacher's.
+     *
+     * @param \stdClass $instance The path's instance
+     * @param int $userid User id
+     * @return bool
+     */
+    private function held(\stdClass $instance, int $userid): bool {
+        global $DB;
+        $others = $DB->get_records_sql("SELECT e.*
+                                          FROM {enrol} e
+                                          JOIN {user_enrolments} ue ON ue.enrolid = e.id
+                                     LEFT JOIN {local_flow_waiting} w ON w.userenrolmentid = ue.id
+                                         WHERE e.courseid = :courseid AND e.id <> :enrolid AND ue.userid = :userid
+                                               AND ue.status = :suspended AND w.id IS NULL
+                                               AND (ue.timeend = 0 OR ue.timeend > :now)", ['courseid' => $instance->courseid,
+            'enrolid' => $instance->id, 'userid' => $userid, 'suspended' => ENROL_USER_SUSPENDED, 'now' => time()]);
+        return (bool) array_filter($others, fn($other) => enrol_get_plugin($other->enrol)?->allow_manage($other));
+    }
+
+    /**
+     * Takes out a learner who left the path's cohort the way the site's cohort enrolment does; who a teacher suspended stays
+     * suspended, so that coming back does not let them in.
      *
      * @param \stdClass $instance Lock instance
      * @param \stdClass $ue The learner's enrolment in it
@@ -311,13 +456,15 @@ final class lock_enrolment {
     private function leave(\stdClass $instance, \stdClass $ue): void {
         global $CFG;
         require_once($CFG->libdir . '/enrollib.php');
+        if ((int) $ue->status === ENROL_USER_SUSPENDED && !$this->waits((int) $ue->id)) {
+            return;
+        }
         $plugin = enrol_get_plugin('self');
         $action = get_config('enrol_cohort', 'unenrolaction');
         if ($action === false || (int) $action === ENROL_EXT_REMOVED_UNENROL) {
             $plugin->unenrol_user($instance, $ue->userid);
         } else if ((int) $ue->status === ENROL_USER_ACTIVE) {
-            $plugin->update_user_enrol($instance, $ue->userid, ENROL_USER_SUSPENDED);
-            $this->suspended($instance, (int) $ue->userid);
+            $this->suspend($instance, (int) $ue->userid);
         }
     }
 

@@ -24,24 +24,44 @@
 
 namespace local_flow\write;
 
+use local_flow\path\cohort_enrolment_adapter;
+use local_flow\path\enrolment_port;
 use local_flow\path\lock_enrolment;
+use local_flow\path\open_gate;
+use local_flow\store\flow_repository;
 
 /**
- * A course's lock instances as {path id: mode}; a write also brings the path's learners in line.
+ * The paths' own enrolments in a course as {path id: mode}, a lock or open; a write also brings the learners in line.
  */
 final class lock_instance extends shared_target {
     /** @var string Kind. */
     public const KIND = 'lock_instance';
 
+    /** @var int[] Cohort by path id, where it is not the stored path's. */
+    private array $cohorts = [];
+
     /**
      * Builds the writer.
      *
-     * @param lock_enrolment $locks Lock enrolments
+     * @param lock_enrolment $locks The paths' enrolments
+     * @param enrolment_port $port Names cohorts
      */
     public function __construct(
-        /** @var lock_enrolment Lock enrolments. */
+        /** @var lock_enrolment The paths' enrolments. */
         private readonly lock_enrolment $locks = new lock_enrolment(),
+        /** @var enrolment_port Names cohorts. */
+        private readonly enrolment_port $port = new cohort_enrolment_adapter(),
     ) {
+    }
+
+    /**
+     * Names the cohort a path will have once saved.
+     *
+     * @param int $pathid Path id, 0 for a new path
+     * @param int $cohortid Cohort id
+     */
+    public function taken_by(int $pathid, int $cohortid): void {
+        $this->cohorts[$pathid] = $cohortid;
     }
 
     /**
@@ -121,12 +141,16 @@ final class lock_instance extends shared_target {
 
     #[\Override]
     public function describe(int $targetid, ?string $data): string {
-        $modes = array_unique(self::paths($data));
-        if (!$modes) {
-            return get_string('words:nolock', 'local_flow');
+        $paths = self::paths($data);
+        $open = array_keys($paths, open_gate::POLICY, true);
+        $locks = array_unique(array_diff($paths, [open_gate::POLICY]));
+        $words = array_map(fn($mode) => get_string('words:lock' . $mode, 'local_flow'), $locks);
+        if ($open || !$locks) {
+            $stored = new flow_repository();
+            $cohorts = array_map(fn($id) => $this->cohorts[$id] ?? (int) $stored->get($id)?->cohortid, $open);
+            array_unshift($words, enrol_instance::everyone_in($this->port, array_unique(array_filter($cohorts))));
         }
-        $words = array_map(fn($mode) => get_string('words:lock' . $mode, 'local_flow'), $modes);
-        $others = $this->other_ways_in($targetid);
+        $others = $locks ? $this->other_ways_in($targetid) : [];
         if ($others) {
             $words[] = get_string('words:otherwaysin', 'local_flow', implode(', ', $others));
         }

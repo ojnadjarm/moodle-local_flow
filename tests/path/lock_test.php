@@ -286,7 +286,7 @@ final class lock_test extends \advanced_testcase {
         foreach ($courses as $course) {
             $this->assertSame([true, true], $this->access($course, $learner));
         }
-        $this->assertFalse($DB->record_exists('enrol', ['customchar1' => 'local_flow']));
+        $this->assertSame(open_gate::POLICY, (new lock_enrolment())->instance($courses[1]->id, $path->id)->mode);
 
         $data = ['accesspolicy' => lock_gate::ENROL] + $path->to_array();
         $service->apply($service->wanted($path->id, $data), 2);

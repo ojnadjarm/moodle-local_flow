@@ -59,7 +59,7 @@ final class lock_gate implements course_gate {
 
     #[\Override]
     public function plan(flow $path): array {
-        return self::wants($path, fn(step $step) => $this->locks($step) ? $this->mode : null);
+        return self::wants($path, fn(step $step) => $this->locks($step) ? $this->mode : open_gate::POLICY);
     }
 
     #[\Override]
@@ -68,10 +68,10 @@ final class lock_gate implements course_gate {
     }
 
     /**
-     * Lock wants for every course of a path.
+     * The path's own enrolment, a lock or open, wanted in every course.
      *
      * @param flow $path Path
-     * @param callable $mode fn(step): ?string, the lock a course gets, null for none
+     * @param callable $mode fn(step): string, the policy a course gets
      * @return array[] Wants for the planner
      */
     public static function wants(flow $path, callable $mode): array {
@@ -84,6 +84,9 @@ final class lock_gate implements course_gate {
                 continue;
             }
             $want = $mode($step);
+            if ($want === open_gate::POLICY && (!$path->cohortid || !enrol_is_enabled('self'))) {
+                $want = null;
+            }
             $refused = match (true) {
                 $want === null => '',
                 !$path->cohortid => get_string('refused:locknocohort', 'local_flow'),

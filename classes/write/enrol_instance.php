@@ -28,6 +28,7 @@ use local_flow\model\flow;
 use local_flow\model\step;
 use local_flow\path\enrolment_port;
 use local_flow\path\gates;
+use local_flow\path\lock_enrolment;
 use local_flow\path\path_cohort;
 use local_flow\store\flow_repository;
 use local_flow\store\owned_ledger;
@@ -63,7 +64,7 @@ final class enrol_instance extends shared_target {
     }
 
     /**
-     * Another path that lets the same cohort into a course without a lock.
+     * Another path that lives on the same cohort's enrolment in a course, with none of its own there.
      *
      * @param int $courseid Course id
      * @param int $cohortid Cohort id
@@ -72,7 +73,8 @@ final class enrol_instance extends shared_target {
     public function other_user(int $courseid, int $cohortid): ?flow {
         foreach ((new flow_repository())->paths_with_course($courseid) as $path) {
             $locked = gates::of($path->accesspolicy)->locks($path->step(step::COURSE . ':' . $courseid));
-            if ($path->id !== $this->pathid && $path->cohortid === $cohortid && !$locked) {
+            $own = $locked || (new lock_enrolment())->instance($courseid, $path->id);
+            if ($path->id !== $this->pathid && $path->cohortid === $cohortid && !$own) {
                 return $path;
             }
         }
@@ -173,9 +175,20 @@ final class enrol_instance extends shared_target {
 
     #[\Override]
     public function describe(int $targetid, ?string $data): string {
+        return self::everyone_in($this->port, array_keys(self::cohorts($data)));
+    }
+
+    /**
+     * Everyone in these cohorts, in words.
+     *
+     * @param enrolment_port $port Enrolment port
+     * @param int[] $cohortids Cohort ids
+     * @return string
+     */
+    public static function everyone_in(enrolment_port $port, array $cohortids): string {
         $names = array_map(fn($id) => $id === path_cohort::PENDING
-            ? get_string('who:pending', 'local_flow', $this->port->cohort_name($id))
-            : '“' . $this->port->cohort_name($id) . '”', array_keys(self::cohorts($data)));
+            ? get_string('who:pending', 'local_flow', $port->cohort_name($id))
+            : '“' . $port->cohort_name($id) . '”', $cohortids);
         if (!$names) {
             return get_string('words:nopeople', 'local_flow');
         }

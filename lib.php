@@ -40,3 +40,14 @@ function local_flow_extend_navigation_category_settings(navigation_node $parentn
         );
     }
 }
+
+/**
+ * Adds the path's question to the Edit enrolment dialog of a learner who waits for their turn.
+ *
+ * @param stdClass $function Web service
+ * @param array $params Its parameters
+ * @return mixed Its result, false to let Moodle run it
+ */
+function local_flow_override_webservice_execution(stdClass $function, array $params): mixed {
+    return get_config('local_flow', 'version') ? \local_flow\path\waiting_dialog::run($function, $params) : false;
+}

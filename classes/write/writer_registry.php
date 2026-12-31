@@ -60,7 +60,7 @@ final class writer_registry {
      * @return self
      */
     public static function path(\local_flow\path\completion_port $completion, \local_flow\path\enrolment_port $enrolment): self {
-        return new self([new course_field($completion), new enrol_instance($enrolment), new lock_instance()]);
+        return new self([new course_field($completion), new enrol_instance($enrolment), new lock_instance(port: $enrolment)]);
     }
 
     /**

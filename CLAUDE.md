@@ -42,7 +42,9 @@ try it by hand: `testing-instructions.md`.
 - moodlecheck rejects generic `@param` types (`array<int, bool>`): use `bool[]` or `array`.
 - Never write completion: no `COMPLETION_TRACKING_MANUAL`, no criteria (owner, T2677). Upgrade 2026121620 migrated old
   all/these/keep rules and released the old completion writes from the ledger without undoing them.
-- `enrol_manual` allows one instance per course and `enrol_cohort` sync reactivates suspended users: the lock is `enrol_self`.
+- `enrol_manual` allows one instance per course; `enrol_cohort` sync reactivates suspended users and the Participants page cannot edit
+  its enrolments: every course of a path gets the path's own `enrol_self` instance (the cohort's only where self enrolment is off).
+- Moodle queues events raised inside an observer: they arrive after the caller has gone on (`lock_enrolment::suspending`).
 - Names leave PHP as plain text (`'escape' => false`), also from `api`: the templates, Svelte and Mooblox escape them themselves.
 - Core calls `db/hooks.php` as soon as the files are there: a hook that reads tables asks `installed()` first.
 - Strings change only with a version bump and an upgrade (string cache).

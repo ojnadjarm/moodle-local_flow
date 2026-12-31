@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_flow';
-$plugin->release = '0.1.4';
-$plugin->version = 2026123102;
+$plugin->release = '0.1.5';
+$plugin->version = 2026123103;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_ALPHA;

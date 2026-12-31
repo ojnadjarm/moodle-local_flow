@@ -33,7 +33,6 @@ use local_flow\path\enrolment_port;
 use local_flow\path\gates;
 use local_flow\path\lock_enrolment;
 use local_flow\path\moodle_completion_adapter;
-use local_flow\path\open_gate;
 use local_flow\path\path_cohort;
 use local_flow\store\flow_repository;
 use local_flow\store\owned_ledger;
@@ -290,7 +289,7 @@ final class path_service {
     }
 
     /**
-     * Wanted writes per course: the lock first (so nobody's last enrolment goes), dates, the group of people.
+     * Wanted writes per course: the path's own enrolment first (so nobody's last enrolment goes), dates, the group of people.
      * Completion is only read, never written.
      *
      * @param flow $path Wanted path
@@ -299,6 +298,7 @@ final class path_service {
     public function wants(flow $path): array {
         global $DB;
         $gate = gates::of($path->accesspolicy);
+        $own = enrol_is_enabled('self');
         $wants = [];
         foreach ($path->steps() as $step) {
             $course = $DB->get_record('course', ['id' => $step->instanceid]);
@@ -317,25 +317,26 @@ final class path_service {
                     'after' => json_encode($merged), 'courseid' => (int) $course->id];
             }
             if ($path->cohortid) {
+                $after = $this->cohort_after($path, (int) $course->id, $own || $gate->locks($step));
                 $wants[] = ['kind' => enrol_instance::KIND, 'targetid' => (int) $course->id, 'label' => $label,
-                    'after' => $this->cohort_after($path, (int) $course->id, $gate->locks($step)), 'courseid' => (int) $course->id];
+                    'after' => $after, 'courseid' => (int) $course->id];
             }
         }
         return array_merge($gate->plan($path), $wants);
     }
 
     /**
-     * The cohorts a course should have: the path's cohort, or for a locked course not the one the path added.
+     * The cohorts a course should have: not the one the path added where it has an enrolment of its own, else the path's.
      *
      * @param flow $path Path
      * @param int $courseid Course id
-     * @param bool $locked The course is held back by the lock
+     * @param bool $own The path has its own enrolment in the course
      * @return string
      */
-    private function cohort_after(flow $path, int $courseid, bool $locked): string {
+    private function cohort_after(flow $path, int $courseid, bool $own): string {
         $writer = $this->enrolments($path->id);
         $current = $writer->current($courseid);
-        if (!$locked) {
+        if (!$own) {
             return enrol_instance::with_cohort($current, $path->cohortid);
         }
         $owned = (new owned_ledger())->get($path->id, enrol_instance::KIND, $courseid);
@@ -369,6 +370,7 @@ final class path_service {
         if ($wanted->cohortid === path_cohort::PENDING) {
             $this->enrolment->name_pending($wanted->name ?: get_string('untitledpath', 'local_flow'));
         }
+        $this->writers->get(lock_instance::KIND)->taken_by($wanted->id, $wanted->cohortid);
         $writes = (new planner($this->writers))->plan($this->wants($wanted));
         return array_map(fn($w) => $w->kind === lock_instance::KIND ? $this->lock_impact($wanted, $w) : $w, $writes);
     }
@@ -428,10 +430,8 @@ final class path_service {
         $courses = count(array_unique(array_map(fn($w) => $w->courseid, $writes)));
         $summary = get_string($courses === 1 ? 'summary:coursesone' : 'summary:courses', 'local_flow', $courses);
         $result = $applier->apply($wanted, $writes, $userid, $summary);
-        if ($wanted->accesspolicy !== open_gate::POLICY) {
-            // A new order or finish rule changes who may enter without changing any lock.
-            (new lock_enrolment())->sync_path($wanted->id);
-        }
+        // A new order, finish rule or cohort changes who may enter without changing any enrolment method.
+        (new lock_enrolment())->sync_path($wanted->id);
         $transaction?->allow_commit();
         return ['id' => $wanted->id, 'revisionid' => $result['revisionid'],
             'applied' => array_merge($removed['applied'], $result['applied']),

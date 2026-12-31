@@ -94,7 +94,7 @@ final class path_cohort_test extends \advanced_testcase {
 
         $data = $path->to_array() + ['people' => [['id' => $ann->id], ['id' => $bob->id]]];
         $preview = $service->preview($service->wanted($path->id, $data));
-        $enrol = array_values(array_filter($preview, fn($w) => $w->kind === 'enrol_instance'))[0];
+        $enrol = array_values(array_filter($preview, fn($w) => $w->kind === 'lock_instance'))[0];
         $this->assertStringContainsString(get_string('who:pending', 'local_flow', 'Onboarding'), $enrol->afterwords);
         $this->assertFalse($DB->record_exists('cohort', ['idnumber' => path_cohort::idnumber($path->id)]));
 
