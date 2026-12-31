@@ -29,7 +29,7 @@ use local_flow\path\completion_port;
 /**
  * A target made of named fields: the flow owns each field it changed while it still holds the written value.
  */
-abstract class field_target implements target_writer {
+abstract class field_target extends shared_target {
     /**
      * Builds the writer.
      *

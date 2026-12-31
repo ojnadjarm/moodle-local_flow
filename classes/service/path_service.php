@@ -33,6 +33,7 @@ use local_flow\path\enrolment_port;
 use local_flow\path\gates;
 use local_flow\path\lock_enrolment;
 use local_flow\path\moodle_completion_adapter;
+use local_flow\path\open_gate;
 use local_flow\path\path_cohort;
 use local_flow\store\flow_repository;
 use local_flow\store\owned_ledger;
@@ -332,13 +333,27 @@ final class path_service {
      * @return string
      */
     private function cohort_after(flow $path, int $courseid, bool $locked): string {
-        $current = (new enrol_instance($this->enrolment))->current($courseid);
+        $writer = $this->enrolments($path->id);
+        $current = $writer->current($courseid);
         if (!$locked) {
             return enrol_instance::with_cohort($current, $path->cohortid);
         }
         $owned = (new owned_ledger())->get($path->id, enrol_instance::KIND, $courseid);
         $instanceid = $owned->ownerdata['instances'][$path->cohortid] ?? null;
-        return $instanceid ? enrol_instance::without_cohort($current, $path->cohortid) : $current;
+        $keep = !$instanceid || $writer->other_user($courseid, $path->cohortid);
+        return $keep ? $current : enrol_instance::without_cohort($current, $path->cohortid);
+    }
+
+    /**
+     * The cohort enrolment writer, writing for one path.
+     *
+     * @param int $pathid Path id
+     * @return enrol_instance
+     */
+    private function enrolments(int $pathid): enrol_instance {
+        $writer = $this->writers->get(enrol_instance::KIND);
+        $writer->writes_for($pathid);
+        return $writer;
     }
 
     /**
@@ -400,6 +415,7 @@ final class path_service {
             $wanted = $wanted->with(['cohortid' => $cohorts->sync($wanted, $people)]);
         }
         $cohorts->rename($wanted);
+        $this->enrolments($wanted->id);
         $applier = new applier($this->writers);
         $kept = array_map(fn(step $s) => $s->instanceid, $wanted->steps());
         $removed = $applier->remove_owned(
@@ -412,6 +428,10 @@ final class path_service {
         $courses = count(array_unique(array_map(fn($w) => $w->courseid, $writes)));
         $summary = get_string($courses === 1 ? 'summary:coursesone' : 'summary:courses', 'local_flow', $courses);
         $result = $applier->apply($wanted, $writes, $userid, $summary);
+        if ($wanted->accesspolicy !== open_gate::POLICY) {
+            // A new order or finish rule changes who may enter without changing any lock.
+            (new lock_enrolment())->sync_path($wanted->id);
+        }
         $transaction?->allow_commit();
         return ['id' => $wanted->id, 'revisionid' => $result['revisionid'],
             'applied' => array_merge($removed['applied'], $result['applied']),
@@ -426,6 +446,7 @@ final class path_service {
      * @return array{revisionid: int, applied: array, skipped: array}
      */
     public function undo(int $id, int $userid): array {
+        $this->enrolments($id);
         return (new applier($this->writers))->undo($this->get($id), $userid);
     }
 
@@ -438,6 +459,7 @@ final class path_service {
      */
     public function delete(int $id, int $userid): array {
         $path = $this->get($id);
+        $this->enrolments($id);
         $result = (new applier($this->writers))->remove_owned($path, $userid, get_string('summary:deleted', 'local_flow'));
         $this->repository->delete($path->id);
         (new path_cohort())->delete($path->id);

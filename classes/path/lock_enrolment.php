@@ -236,12 +236,13 @@ final class lock_enrolment {
             }
             $active = $ue && (int) $ue->status === ENROL_USER_ACTIVE;
             if ($this->opens($path, $step, $userid, $rules, $done)) {
+                $was = $active || !$notify || can_access_course(get_course($step->instanceid), $userid, '', true);
                 if (!$ue) {
                     $plugin->enrol_user($instance, $userid, $instance->roleid);
                 } else if (!$active) {
                     $plugin->update_user_enrol($instance, $userid, ENROL_USER_ACTIVE);
                 }
-                if (!$active && $notify) {
+                if (!$was && can_access_course(get_course($step->instanceid), $userid, '', true)) {
                     $this->notify($path, $step->instanceid, $userid);
                 }
             } else if ($instance->mode === lock_gate::HIDDEN) {
@@ -257,7 +258,8 @@ final class lock_enrolment {
     }
 
     /**
-     * Whether every "after" gate of a course has one finished source; missing sources do not hold it back.
+     * Whether every "after" gate of a course has one finished source, or the course itself is finished; missing sources
+     * do not hold it back.
      *
      * @param flow $path Path
      * @param step $step Course step
@@ -281,7 +283,8 @@ final class lock_enrolment {
                 }
             }
             if (!$open) {
-                return false;
+                return isset($rules[$step->instanceid])
+                    && $this->finished->done($step->instanceid, $rules[$step->instanceid], $userid);
             }
         }
         return true;

@@ -24,6 +24,7 @@
 
 namespace local_flow;
 
+use local_flow\path\finished_when;
 use local_flow\path\gates;
 use local_flow\path\lock_enrolment;
 use local_flow\path\open_gate;
@@ -36,18 +37,28 @@ use local_flow\store\flow_repository;
  */
 final class observer {
     /**
-     * An activity or the course changed: check the course flow.
+     * An activity or the course changed: check the course flow, and the paths whose picked activities are all gone.
      *
      * @param \core\event\base $event Event
      */
     public static function course_changed(\core\event\base $event): void {
         if ($event->courseid && $event->courseid != SITEID) {
             (new drift())->course((int) $event->courseid);
+            $finished = new finished_when();
+            $repository = new flow_repository();
+            foreach ($repository->paths_with_course((int) $event->courseid) as $path) {
+                $step = $path->step('course:' . $event->courseid);
+                $rule = $finished->rule($step->instanceid, $step->settings);
+                if ($rule['type'] === finished_when::ACTIVITIES && !$rule['cmids'] && !$step->needsupdate) {
+                    $repository->flag($path->id, $step->key());
+                }
+            }
         }
     }
 
     /**
-     * A deleted course takes its own flow with it and leaves every path it was in; those paths are flagged.
+     * A deleted course takes its own flow with it and leaves every path it was in; those paths are flagged and what
+     * waited for it opens.
      *
      * @param \core\event\course_deleted $event Event
      */
@@ -60,6 +71,9 @@ final class observer {
         foreach ($repository->paths_with_course((int) $event->objectid) as $path) {
             $saved = $repository->save($path->without_step('course:' . $event->objectid), (int) $event->userid);
             $repository->flag($saved->id);
+            if ($saved->accesspolicy !== open_gate::POLICY) {
+                (new lock_enrolment())->sync_path($saved->id);
+            }
         }
     }
 

@@ -29,6 +29,7 @@ use local_flow\store\flow_repository;
 use local_flow\store\owned_ledger;
 use local_flow\store\revision_repository;
 use local_flow\write\planned_write;
+use local_flow\write\shared_target;
 use local_flow\write\writer_registry;
 
 /**
@@ -126,11 +127,13 @@ final class applier {
             }
             $writer = $this->writers->get($item->kind);
             $current = $writer->current((int) $item->targetid);
-            if (!$writer->same($current, $item->dataafter)) {
+            $shared = $writer instanceof shared_target;
+            $back = $shared ? $writer->undone($current, $item->databefore, $item->dataafter) : $item->databefore;
+            if ($shared ? $writer->same($current, $back) : !$writer->same($current, $item->dataafter)) {
                 $skipped[] = $item->kind . ' ' . $item->targetid;
                 continue;
             }
-            if (!$this->write($writer, (int) $item->targetid, $item->databefore)) {
+            if (!$this->write($writer, (int) $item->targetid, $back)) {
                 $skipped[] = $item->kind . ' ' . $item->targetid;
                 continue;
             }
@@ -179,7 +182,10 @@ final class applier {
             }
             $writer = $this->writers->get($owned->kind);
             $current = $writer->current((int) $owned->targetid);
-            if (sha1((string) $current) !== $owned->datahash) {
+            $changed = $writer instanceof shared_target
+                ? !$writer->owned_left($current, $owned->ownerdata)
+                : sha1((string) $current) !== $owned->datahash;
+            if ($changed) {
                 $skipped[] = $owned->kind . ' ' . $owned->targetid;
                 continue;
             }

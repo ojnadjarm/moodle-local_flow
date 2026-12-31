@@ -37,7 +37,7 @@ final class path_state {
     public const UPNEXT = 'upnext';
     /** @var string Open. */
     public const OPEN = 'open';
-    /** @var string Waits for another course or a start date. */
+    /** @var string Waits for another course or a start date, or is not open to the learner. */
     public const WAITING = 'waiting';
 
     /**
@@ -52,57 +52,82 @@ final class path_state {
     }
 
     /**
-     * States per course id, in path order.
+     * States per course id the learner sees, in path order; a locked course open in another way is open here too.
      *
      * @param flow $path Path
      * @param bool[] $done Finished per course id
-     * @param string[] $names Course names per id
+     * @param string[] $names Names per id of the courses the learner sees
+     * @param bool[] $enter Moodle lets the learner in, per course id
      * @param int $userid User id
      * @param int $now Time now
-     * @return array<int, array{state: string, reason: string, enforced: bool}>
+     * @return array[] Each: state, reason, enforced (Moodle keeps the learner out), enter
      */
-    public function states(flow $path, array $done, array $names, int $userid, int $now): array {
+    public function states(flow $path, array $done, array $names, array $enter, int $userid, int $now): array {
         $states = [];
         $upnext = false;
         $policy = $this->gate ?? gates::of($path->accesspolicy);
         foreach ($path->steps() as $step) {
             $courseid = $step->instanceid;
-            $reason = $this->waits_for($step->gates, $done, $names, $now);
+            if (!isset($names[$courseid])) {
+                continue;
+            }
+            $locked = $policy->enforced($path, $step, $userid);
+            $enters = $enter[$courseid] || (!$locked && enrol_selfenrol_available($courseid));
+            $after = $this->waits_for($step->gates_of(gate::AFTER), $done, $names);
+            $starts = $this->starts($step->gates_of(gate::STARTS), $now);
+            $reason = '';
             if (!empty($done[$courseid])) {
                 $state = self::DONE;
-                $reason = '';
-            } else if ($reason !== '') {
+            } else if (!$enters && !($locked && $after !== '')) {
                 $state = self::WAITING;
+                $reason = get_string('reason:noaccess', 'local_flow');
+            } else if ($after !== '' && !($locked && $enters)) {
+                $state = self::WAITING;
+                $reason = $after;
+            } else if ($starts !== '') {
+                $state = self::WAITING;
+                $reason = $starts;
+            } else if ($after !== '' || $upnext) {
+                $state = self::OPEN;
             } else {
-                $state = $upnext ? self::OPEN : self::UPNEXT;
+                $state = self::UPNEXT;
                 $upnext = true;
             }
-            $states[$courseid] = ['state' => $state, 'reason' => $reason, 'enforced' => $policy->enforced($path, $step, $userid)];
+            $states[$courseid] = ['state' => $state, 'reason' => $reason, 'enforced' => !$enters, 'enter' => $enters];
         }
         return $states;
     }
 
     /**
-     * Why a course waits, empty when it does not.
+     * The start date still to come, in words, or empty.
      *
-     * @param gate[] $gates Course step gates
-     * @param bool[] $done Finished per course id
-     * @param string[] $names Course names per id
+     * @param gate[] $gates Start gates
      * @param int $now Time now
      * @return string
      */
-    private function waits_for(array $gates, array $done, array $names, int $now): string {
+    private function starts(array $gates, int $now): string {
+        $time = $gates[0]->time ?? 0;
+        $format = get_string('strftimedatefullshort', 'langconfig');
+        return $time > $now ? get_string('reason:starts', 'local_flow', userdate($time, $format)) : '';
+    }
+
+    /**
+     * Which courses a course waits for, in words, empty when it does not.
+     *
+     * @param gate[] $gates After gates
+     * @param bool[] $done Finished per course id
+     * @param string[] $names Names per id of the courses the learner sees
+     * @return string
+     */
+    private function waits_for(array $gates, array $done, array $names): string {
         foreach ($gates as $gate) {
-            if ($gate->type === gate::STARTS && $gate->time > $now) {
-                $date = userdate($gate->time, get_string('strftimedatefullshort', 'langconfig'));
-                return get_string('reason:starts', 'local_flow', $date);
-            }
-            if ($gate->type !== gate::AFTER) {
-                continue;
-            }
             $finished = array_filter($gate->sources, fn($s) => !empty($done[$s->id]));
             if (!$finished) {
-                $wanted = array_map(fn($s) => '“' . ($names[$s->id] ?? '') . '”', $gate->sources);
+                $seen = array_filter($gate->sources, fn($s) => isset($names[$s->id]));
+                if (!$seen) {
+                    return get_string('reason:afterhidden', 'local_flow');
+                }
+                $wanted = array_values(array_map(fn($s) => '“' . $names[$s->id] . '”', $seen));
                 $what = count($wanted) > 1 ? get_string('words:anyof', 'local_flow', implode(', ', $wanted)) : $wanted[0];
                 return get_string('reason:after', 'local_flow', $what);
             }

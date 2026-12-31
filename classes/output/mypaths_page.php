@@ -54,7 +54,7 @@ class mypaths_page implements renderable, templatable {
                 $locked = $step['state'] === 'waiting' && $step['enforced'];
                 $label = $locked ? 'locked' : ($step['state'] === 'waiting' ? 'later' : $step['state']);
                 $courses[] = [
-                    'number' => $step['order'] + 1, 'name' => $step['name'], 'url' => $locked ? '' : $step['url'],
+                    'number' => $step['order'] + 1, 'name' => $step['name'], 'url' => $step['enter'] ? $step['url'] : '',
                     'state' => $step['state'], 'locked' => $locked,
                     'chip' => get_string('state:' . $label, 'local_flow'),
                     'chipclass' => $chips[$locked ? 'locked' : $step['state']],

@@ -36,5 +36,10 @@ function xmldb_local_flow_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026121620, 'local', 'flow');
     }
+    if ($oldversion < 2026123100) {
+        // Deleting a path that shared a course used to leave its lock there.
+        \local_flow\path\leftovers::release(false);
+        upgrade_plugin_savepoint(true, 2026123100, 'local', 'flow');
+    }
     return true;
 }

@@ -47,7 +47,7 @@ final class path_reader {
     }
 
     /**
-     * Whether a user takes a path: in its group of people, or enrolled in one of its courses.
+     * Whether a user takes a path: in its cohort, or for a path without one a learner in one of its courses.
      *
      * @param flow $path Path
      * @param int $userid User id
@@ -56,12 +56,12 @@ final class path_reader {
     public function member(flow $path, int $userid): bool {
         global $CFG;
         require_once($CFG->dirroot . '/cohort/lib.php');
-        if ($path->cohortid && cohort_is_member($path->cohortid, $userid)) {
-            return true;
+        if ($path->cohortid) {
+            return cohort_is_member($path->cohortid, $userid);
         }
         foreach ($path->steps() as $step) {
             $context = \context_course::instance($step->instanceid, IGNORE_MISSING);
-            if ($context && is_enrolled($context, $userid, '', true)) {
+            if ($context && is_enrolled($context, $userid, 'moodle/course:isincompletionreports', true)) {
                 return true;
             }
         }
@@ -103,30 +103,32 @@ final class path_reader {
     public function graph(flow $path, int $userid): array {
         global $CFG, $DB;
         require_once($CFG->libdir . '/completionlib.php');
+        $finished = new finished_when();
         $courses = [];
+        $rules = [];
+        $done = [];
+        $enter = [];
         foreach ($path->steps() as $step) {
             $course = $DB->get_record('course', ['id' => $step->instanceid]);
             if (!$course) {
+                $done[$step->instanceid] = true;
                 continue;
             }
+            $rules[$course->id] = $finished->rule((int) $course->id, $step->settings);
+            $done[$course->id] = $finished->done((int) $course->id, $rules[$course->id], $userid);
             $context = \context_course::instance($course->id);
             if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context, $userid)) {
                 continue;
             }
             $courses[$course->id] = $course;
-        }
-        $finished = new finished_when();
-        $rules = [];
-        $done = [];
-        foreach ($courses as $id => $course) {
-            $rules[$id] = $finished->rule($id, $path->step('course:' . $id)->settings);
-            $done[$id] = $finished->done($id, $rules[$id], $userid);
+            $enter[$course->id] = can_access_course($course, $userid, '', true);
         }
         $names = array_map(fn($c) => format_string($c->fullname, true, ['context' => \context_course::instance($c->id),
             'escape' => false]), $courses);
-        $states = $this->state->states($path, $done, $names, $userid, time());
+        $states = $this->state->states($path, $done, $names, $enter, $userid, time());
         $steps = [];
         $order = 0;
+        $policy = gates::of($path->accesspolicy);
         $enforced = false;
         foreach ($path->steps() as $step) {
             $course = $courses[$step->instanceid] ?? null;
@@ -134,7 +136,7 @@ final class path_reader {
                 continue;
             }
             $state = $states[$course->id];
-            $enforced = $enforced || $state['enforced'];
+            $enforced = $enforced || $policy->enforced($path, $step, $userid);
             $starts = $step->gates_of(gate::STARTS)[0]->time ?? null;
             $ends = $step->gates_of(gate::ENDS)[0]->time ?? null;
             $image = \core_course\external\course_summary_exporter::get_course_image($course);
@@ -142,7 +144,8 @@ final class path_reader {
                 'courseid' => (int) $course->id, 'name' => $names[$course->id], 'image' => $image ?: '',
                 'url' => (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
                 'order' => $order++, 'x' => $step->x, 'y' => $step->y, 'state' => $state['state'],
-                'reason' => $state['reason'], 'enforced' => $state['enforced'], 'starts' => $starts, 'ends' => $ends,
+                'reason' => $state['reason'], 'enforced' => $state['enforced'], 'enter' => $state['enter'],
+                'starts' => $starts, 'ends' => $ends,
                 'progress' => $this->progress($course, $rules[$course->id], $done[$course->id], $userid),
                 'enrolled' => is_enrolled(\context_course::instance($course->id), $userid, '', true),
             ];

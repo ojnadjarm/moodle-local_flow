@@ -29,7 +29,7 @@ use local_flow\path\lock_enrolment;
 /**
  * A course's lock instances as {path id: mode}; a write also brings the path's learners in line.
  */
-final class lock_instance implements target_writer {
+final class lock_instance extends shared_target {
     /** @var string Kind. */
     public const KIND = 'lock_instance';
 

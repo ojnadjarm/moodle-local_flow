@@ -24,15 +24,23 @@
 
 namespace local_flow\write;
 
+use local_flow\model\flow;
+use local_flow\model\step;
 use local_flow\path\enrolment_port;
+use local_flow\path\gates;
 use local_flow\path\path_cohort;
+use local_flow\store\flow_repository;
+use local_flow\store\owned_ledger;
 
 /**
  * The cohorts enrolled in a course; the flow owns only the instances it created.
  */
-final class enrol_instance implements target_writer {
+final class enrol_instance extends shared_target {
     /** @var string Kind. */
     public const KIND = 'enrol_instance';
+
+    /** @var int Path that writes. */
+    private int $pathid = 0;
 
     /**
      * Builds the writer.
@@ -43,6 +51,48 @@ final class enrol_instance implements target_writer {
         /** @var enrolment_port Enrolment port. */
         private readonly enrolment_port $port,
     ) {
+    }
+
+    /**
+     * Names the path that writes; the enrolments other paths live on are kept from it.
+     *
+     * @param int $pathid Path id
+     */
+    public function writes_for(int $pathid): void {
+        $this->pathid = $pathid;
+    }
+
+    /**
+     * Another path that lets the same cohort into a course without a lock.
+     *
+     * @param int $courseid Course id
+     * @param int $cohortid Cohort id
+     * @return flow|null
+     */
+    public function other_user(int $courseid, int $cohortid): ?flow {
+        foreach ((new flow_repository())->paths_with_course($courseid) as $path) {
+            $locked = gates::of($path->accesspolicy)->locks($path->step(step::COURSE . ':' . $courseid));
+            if ($path->id !== $this->pathid && $path->cohortid === $cohortid && !$locked) {
+                return $path;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Hands a cohort's enrolment over to another path that needs it.
+     *
+     * @param flow $path Path that owns it from now on
+     * @param int $courseid Course id
+     * @param int $cohortid Cohort id
+     * @param int $instanceid Enrolment instance id
+     */
+    private function hand_over(flow $path, int $courseid, int $cohortid, int $instanceid): void {
+        $ledger = new owned_ledger();
+        $row = $ledger->get($path->id, self::KIND, $courseid);
+        $instances = [$cohortid => $instanceid] + ($row->ownerdata['instances'] ?? []);
+        $hash = sha1((string) $this->current($courseid));
+        $ledger->own($path->id, self::KIND, $courseid, $hash, (int) ($row->revisionid ?? 0), ['instances' => $instances]);
     }
 
     /**
@@ -108,8 +158,13 @@ final class enrol_instance implements target_writer {
     public function write(int $targetid, ?string $data): void {
         $want = self::cohorts($data);
         $have = $this->port->cohorts($targetid);
-        foreach (array_diff_key($have, $want) as $instanceid) {
-            $this->port->remove($instanceid);
+        foreach (array_diff_key($have, $want) as $cohortid => $instanceid) {
+            $other = $this->other_user($targetid, $cohortid);
+            if ($other) {
+                $this->hand_over($other, $targetid, $cohortid, $instanceid);
+            } else {
+                $this->port->remove($instanceid);
+            }
         }
         foreach (array_keys(array_diff_key($want, $have)) as $cohortid) {
             $this->port->add($targetid, $cohortid);

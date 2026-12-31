@@ -48,7 +48,12 @@ a course's own flow (sections and activities) and a path of courses.
   course (`lock_enrolment`, marked `customchar1=local_flow`); unlock on `course_completed` / activity completion events
   (with a "course opened" notification), cohort changes and the hourly `sync_locks` task.
 - **My paths** (`mypaths.php`, primary nav only for users in a path): courses in order with Done / Up next / Later chips,
-  progress, one Continue; a course behind the lock shows **Locked** (`lock_gate::enforced`), with Open it is **Later**.
+  progress, one Continue; a course Moodle keeps the student out of shows **Locked** and why, with Open it is **Later**.
+- **Several paths**: a path with a cohort is taken by that cohort only, one without by the learners of its courses. A course
+  open through any path or enrolment is open on every path (**Open**), is told once, and a finished course stays open. Two
+  paths may write to one course: each takes back only its own part (`shared_target`), and a cohort enrolment another path
+  lives on is handed over to it (`enrol_instance::other_user`).
+- **Uninstall** (`leftovers`): locks and path cohorts become plain Moodle ones; everybody stays in as they are.
 - Every write goes through **Save** (top bar, Ctrl+S; enabled with unsaved edits or drift and no issues,
   otherwise greyed with the reason; `model/save.ts`): a preview, Moodle's confirm modal (with learners who lose access),
   a revision with before/after per target, "Undo last save" and History. "See what changes" opens the review list
