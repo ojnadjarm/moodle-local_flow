@@ -35,6 +35,7 @@ defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->libdir . '/completionlib.php');
+require_once($CFG->dirroot . '/cohort/lib.php');
 require_once($CFG->dirroot . '/course/lib.php');
 
 /**
@@ -186,8 +187,10 @@ final class changing_course_test extends \advanced_testcase {
      * A course flow inside a course on a path: the path opens the course, the flow orders what is in it.
      */
     public function test_flow_in_a_path_course(): void {
+        $cohort = $this->getDataGenerator()->create_cohort();
+        cohort_add_member($cohort->id, $this->student->id);
         $path = \local_flow\template\registry::path('linear', 'P', \context_system::instance()->id, [$this->course->id]);
-        $path = (new flow_repository())->save($path, 2);
+        $path = (new flow_repository())->save($path->with(['cohortid' => (int) $cohort->id]), 2);
         $this->finish(1);
         $step = api::path_graph($path->id, $this->student->id)['steps'][0];
         $this->assertSame(['upnext', 25], [$step['state'], $step['progress']]);

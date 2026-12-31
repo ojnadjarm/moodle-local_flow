@@ -49,8 +49,10 @@ a course's own flow (sections and activities) and a path of courses.
   (with a "course opened" notification), cohort changes and the hourly `sync_locks` task.
 - **My paths** (`mypaths.php`, primary nav only for users in a path): courses in order with Done / Up next / Later chips,
   progress, one Continue; a course Moodle keeps the student out of shows **Locked** and why, with Open it is **Later**.
-- **Several paths**: a path with a cohort is taken by that cohort only, one without by the learners of its courses. A course
-  open through any path or enrolment is open on every path (**Open**), is told once, and a finished course stays open. Two
+- **Several paths**: a path with a cohort is taken by that cohort only, one without by who learns in all of its courses. Moodle's
+  answer on access decides: a course open through any path or enrolment is open on every path (**Open**) and is told once;
+  a lock never closes a course again once it opened for a learner, and who leaves the cohort is taken out of the lock the way
+  the site's cohort enrolment does it (`enrol_cohort/unenrolaction`). Two
   paths may write to one course: each takes back only its own part (`shared_target`), and a cohort enrolment another path
   lives on is handed over to it (`enrol_instance::other_user`).
 - **Uninstall** (`leftovers`): locks and path cohorts become plain Moodle ones; everybody stays in as they are.

@@ -47,7 +47,7 @@ final class path_reader {
     }
 
     /**
-     * Whether a user takes a path: in its cohort, or for a path without one a learner in one of its courses.
+     * Whether a user takes a path: in its cohort, or for a path without one a learner in all of its courses, two at least.
      *
      * @param flow $path Path
      * @param int $userid User id
@@ -59,13 +59,15 @@ final class path_reader {
         if ($path->cohortid) {
             return cohort_is_member($path->cohortid, $userid);
         }
+        $in = 0;
         foreach ($path->steps() as $step) {
             $context = \context_course::instance($step->instanceid, IGNORE_MISSING);
-            if ($context && is_enrolled($context, $userid, 'moodle/course:isincompletionreports', true)) {
-                return true;
+            if ($context && !is_enrolled($context, $userid, 'moodle/course:isincompletionreports', true)) {
+                return false;
             }
+            $in += $context ? 1 : 0;
         }
-        return false;
+        return $in > 1;
     }
 
     /**

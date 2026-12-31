@@ -41,6 +41,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/completionlib.php');
 require_once($CFG->libdir . '/gradelib.php');
+require_once($CFG->libdir . '/enrollib.php');
 require_once($CFG->dirroot . '/cohort/lib.php');
 require_once($CFG->dirroot . '/course/lib.php');
 
@@ -176,7 +177,7 @@ final class several_paths_test extends \advanced_testcase {
     }
 
     /**
-     * A shared course does not put a student on another cohort's path; without a cohort, its courses' students take it.
+     * A shared course does not put a student on another path; without a cohort, who learns in all its courses takes it.
      */
     public function test_who_takes_a_path(): void {
         [$a, $b, $c] = $this->courses();
@@ -190,11 +191,14 @@ final class several_paths_test extends \advanced_testcase {
         $teacher = $gen->create_and_enrol($c, 'editingteacher');
         $suspended = $gen->create_user();
         $gen->enrol_user($suspended->id, $c->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $this->path('One course', [$b], open_gate::POLICY, 0);
+        $this->assertSame([$mine->id], array_column(api::paths_for_user($student->id), 'id'));
+        $gen->enrol_user($student->id, $c->id, 'student');
         $this->assertSame([$mine->id, $free->id], array_column(api::paths_for_user($student->id), 'id'));
+        $gen->enrol_user($teacher->id, $b->id, 'editingteacher');
+        $gen->enrol_user($suspended->id, $b->id, 'student');
         $this->assertSame([], api::paths_for_user($teacher->id));
         $this->assertSame([], api::paths_for_user($suspended->id));
-        $this->assertSame('C locked, B later', $this->says($free, $student));
-        $this->assertStringContainsString('teacher', api::path_graph($free->id, $student->id)['steps'][0]['reason']);
     }
 
     /**
@@ -295,7 +299,8 @@ final class several_paths_test extends \advanced_testcase {
         $paths = [];
         foreach (['Short' => [$a->page->cmid], 'Long' => [$a->page->cmid, $more->cmid]] as $name => $cmids) {
             $path = registry::path('linear', $name, \context_system::instance()->id, [$a->id, $b->id]);
-            $step = $path->step('course:' . $a->id)->with(['settings' => ['finished' => ['type' => 'activities', 'cmids' => $cmids]]]);
+            $settings = ['finished' => ['type' => 'activities', 'cmids' => $cmids]];
+            $step = $path->step('course:' . $a->id)->with(['settings' => $settings]);
             $paths[] = $this->store($path->with_step($step)->with(['cohortid' => $this->cohort($student),
                 'accesspolicy' => lock_gate::HIDDEN]));
         }
@@ -377,27 +382,62 @@ final class several_paths_test extends \advanced_testcase {
     }
 
     /**
-     * A course already finished stays open: when the one before is marked undone, or when another is put before it.
+     * A course that opened is never locked again: the one before marked undone, the hourly task, another put before it.
      *
      * @param string $policy Lock
      */
     #[DataProvider('locks')]
-    public function test_finished_course_stays_open(string $policy): void {
+    public function test_open_course_stays_open(string $policy): void {
+        global $DB;
         $courses = [$a, $b, $c] = $this->courses();
         $student = $this->getDataGenerator()->create_user();
         $cohort = $this->cohort($student);
         $path = $this->path('Path', [$a, $b], $policy, $cohort);
+        $this->assertSame('A', $this->enters($student, $courses));
         $this->mark($a, $student);
-        $this->mark($b, $student);
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $b->id]);
+        $grade = (object) ['userid' => $student->id, 'rawgrade' => 50];
+        grade_update('mod/assign', $b->id, 'mod', 'assign', $assign->id, 0, $grade);
+        $grades = $DB->count_records('grade_grades', ['userid' => $student->id]);
+
         $this->mark($a, $student, COMPLETION_INCOMPLETE);
+        (new lock_enrolment())->sync_path($path->id);
         $this->assertSame('AB', $this->enters($student, $courses));
-        $this->assertSame('A upnext, B done', $this->says($path, $student));
-        $this->mark($a, $student);
+        $this->assertSame('A upnext, B open', $this->says($path, $student));
+        $this->assertSame($grades, $DB->count_records('grade_grades', ['userid' => $student->id]));
 
         $path = $this->path('Path', [$a, $c, $b], $policy, $cohort, $path->id);
         (new lock_enrolment())->sync_path($path->id);
-        $this->assertSame('ABC', $this->enters($student, $courses));
-        $this->assertSame('A done, C upnext, B done', $this->says($path, $student));
+        $this->assertSame('AB', $this->enters($student, $courses));
+        $this->assertSame('A upnext, C locked, B open', $this->says($path, $student));
+        $lock = new lock_enrolment();
+        $this->assertSame([0, false], $lock->would_lose($path, $path->step('course:' . $b->id), 10));
+    }
+
+    /**
+     * Leaving a locked path's cohort does what the site's cohort enrolment does; another enrolment keeps the course.
+     *
+     * @param int $action Moodle's setting for who leaves a cohort
+     * @param int $left Enrolments left in the lock
+     */
+    #[TestWith([ENROL_EXT_REMOVED_UNENROL, 0])]
+    #[TestWith([ENROL_EXT_REMOVED_SUSPENDNOROLES, 1])]
+    public function test_leaving_follows_moodle(int $action, int $left): void {
+        global $DB;
+        set_config('unenrolaction', $action, 'enrol_cohort');
+        $courses = [$a, $b] = $this->courses('AB');
+        $student = $this->getDataGenerator()->create_user();
+        $cohort = $this->cohort($student);
+        $path = $this->path('Path', [$a, $b], lock_gate::HIDDEN, $cohort);
+        $this->mark($a, $student);
+        $this->getDataGenerator()->enrol_user($student->id, $b->id, 'student');
+        cohort_remove_member($cohort, $student->id);
+        $this->assertSame('B', $this->enters($student, $courses));
+        $lock = (new lock_enrolment())->instance($b->id, $path->id);
+        $this->assertSame($left, $DB->count_records('user_enrolments', ['enrolid' => $lock->id]));
+        $this->assertSame([], api::paths_for_user($student->id));
+        cohort_add_member($cohort, $student->id);
+        $this->assertSame('AB', $this->enters($student, $courses));
     }
 
     /**
@@ -414,8 +454,8 @@ final class several_paths_test extends \advanced_testcase {
         $this->mark($a, $student);
         $this->assertSame('AB', $this->enters($student, $courses));
         $path = $this->path('Path', [$a, $c, $b], $policy, $cohort, $path->id);
-        $this->assertStringContainsString('C', $this->enters($student, $courses));
-        $this->assertStringContainsString('C upnext', $this->says($path, $student));
+        $this->assertSame('ABC', $this->enters($student, $courses));
+        $this->assertSame('A done, C upnext, B open', $this->says($path, $student));
     }
 
     /**
@@ -468,6 +508,7 @@ final class several_paths_test extends \advanced_testcase {
     public function test_routes_join(string $policy): void {
         $courses = [$a, $b, $c, $d] = $this->courses('ABCD');
         $student = $this->getDataGenerator()->create_user();
+        $late = $this->getDataGenerator()->create_user();
         $after = fn(...$from) => gate::after(
             array_map(fn($course) => new source(source::COURSE, (int) $course->id), $from),
             gate::FINISHED
@@ -475,7 +516,8 @@ final class several_paths_test extends \advanced_testcase {
         $step = fn($course, $order, ...$gates) => new step(step::COURSE, (int) $course->id, $gates, sortorder: $order);
         $steps = [$step($a, 0), $step($b, 1, $after($a)), $step($c, 2, $after($a)), $step($d, 3, $after($b, $c))];
         $path = registry::path('linear', 'Routes', \context_system::instance()->id, []);
-        $path = $this->store($path->with(['steps' => $steps, 'cohortid' => $this->cohort($student), 'accesspolicy' => $policy]));
+        $cohort = $this->cohort($student, $late);
+        $path = $this->store($path->with(['steps' => $steps, 'cohortid' => $cohort, 'accesspolicy' => $policy]));
         $this->mark($a, $student);
         $this->assertSame('A done, B upnext, C open, D locked', $this->says($path, $student));
         $this->mark($c, $student);
@@ -484,7 +526,12 @@ final class several_paths_test extends \advanced_testcase {
 
         $steps[3] = $step($d, 3, $after($b), $after($c));
         $path = $this->store($path->with(['steps' => $steps]));
-        $this->assertSame('A done, B upnext, C done, D locked', $this->says($path, $student));
+        $this->mark($a, $late);
+        $this->mark($c, $late);
+        $this->assertSame('A done, B upnext, C done, D locked', $this->says($path, $late));
+        $this->assertSame('A done, B upnext, C done, D open', $this->says($path, $student));
+        $this->mark($b, $late);
+        $this->assertSame('A done, B done, C done, D upnext', $this->says($path, $late));
     }
 
     /**

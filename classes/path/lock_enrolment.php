@@ -157,7 +157,7 @@ final class lock_enrolment {
     }
 
     /**
-     * Learners of the path who can enter a course now and would be held back by the lock.
+     * Learners of the path who can enter a course now and would be held back by the lock; who it let in before stays in.
      *
      * @param flow $path Path
      * @param step $step Course step
@@ -170,10 +170,14 @@ final class lock_enrolment {
         $sampled = count($userids) > $cap;
         $context = \context_course::instance($step->instanceid);
         $rules = $this->rules($path);
+        $lock = $this->instance($step->instanceid, $path->id);
+        $active = ['enrolid' => $lock->id ?? 0, 'status' => ENROL_USER_ACTIVE];
+        $in = $DB->get_records_menu('user_enrolments', $active, '', 'userid, id');
         $lose = 0;
         foreach (array_slice($userids, 0, $cap) as $userid) {
             $done = [];
-            if (is_enrolled($context, (int) $userid, '', true) && !$this->opens($path, $step, (int) $userid, $rules, $done)) {
+            $enters = !isset($in[$userid]) && is_enrolled($context, (int) $userid, '', true);
+            if ($enters && !$this->opens($path, $step, (int) $userid, $rules, $done)) {
                 $lose++;
             }
         }
@@ -208,7 +212,7 @@ final class lock_enrolment {
     }
 
     /**
-     * Enrols, suspends or unenrols one learner in each lock instance of a path.
+     * Lets one learner into the courses of a path that open for them; a course once open is never locked again.
      *
      * @param flow $path Path
      * @param int $userid User id
@@ -230,7 +234,7 @@ final class lock_enrolment {
             $ue = $DB->get_record('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid]);
             if (!$member) {
                 if ($ue) {
-                    $plugin->unenrol_user($instance, $userid);
+                    $this->leave($instance, $userid);
                 }
                 continue;
             }
@@ -248,12 +252,28 @@ final class lock_enrolment {
             } else if ($instance->mode === lock_gate::HIDDEN) {
                 if (!$ue) {
                     $plugin->enrol_user($instance, $userid, $instance->roleid, 0, 0, ENROL_USER_SUSPENDED);
-                } else if ($active) {
-                    $plugin->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
                 }
-            } else if ($ue) {
+            } else if ($ue && !$active) {
                 $plugin->unenrol_user($instance, $userid);
             }
+        }
+    }
+
+    /**
+     * Takes out a learner who left the path's cohort the way the site's cohort enrolment does.
+     *
+     * @param \stdClass $instance Lock instance
+     * @param int $userid User id
+     */
+    private function leave(\stdClass $instance, int $userid): void {
+        global $CFG;
+        require_once($CFG->libdir . '/enrollib.php');
+        $plugin = enrol_get_plugin('self');
+        $action = get_config('enrol_cohort', 'unenrolaction');
+        if ($action === false || (int) $action === ENROL_EXT_REMOVED_UNENROL) {
+            $plugin->unenrol_user($instance, $userid);
+        } else {
+            $plugin->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
         }
     }
 
