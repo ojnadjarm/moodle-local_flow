@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FlowStore } from '../src/model/store';
-import { addPeople, groupChoices, hasWho, switchWho, whoMode } from '../src/model/who';
+import { addPeople, groupChoices, hasWho, switchWho } from '../src/model/who';
 import { blockers, startWizard, wizardFlow } from '../src/model/wizard';
 import { pathFlow } from './fixtures';
 
@@ -23,7 +23,6 @@ describe('Who picker', () => {
   it('picks people: added once each, kept in order, undoable', () => {
     const loaded = withPeople();
     const store = new FlowStore(loaded.flow);
-    expect(whoMode(store.flow)).toBe('people');
     const people = addPeople(store.flow.people ?? [], [{ id: 22, name: 'Bob' }, { id: 21, name: 'Ann' }]);
     store.dispatch({ type: 'people', people });
     expect(store.flow.people?.map((p) => p.id)).toEqual([21, 22]);
@@ -36,7 +35,6 @@ describe('Who picker', () => {
     const loaded = withPeople();
     const store = new FlowStore(loaded.flow);
     store.dispatch(switchWho('group', loaded));
-    expect(whoMode(store.flow)).toBe('group');
     expect(store.flow).toMatchObject({ people: null, cohortid: 0 });
     expect(hasWho(store.flow)).toBe(false);
     store.dispatch({ type: 'cohort', cohortid: 5 });

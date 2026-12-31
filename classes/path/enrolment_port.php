@@ -29,13 +29,6 @@ namespace local_flow\path;
  */
 interface enrolment_port {
     /**
-     * Whether a cohort can be enrolled at all on this site.
-     *
-     * @return bool
-     */
-    public function available(): bool;
-
-    /**
      * Cohort enrolment instances of a course.
      *
      * @param int $courseid Course id

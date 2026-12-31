@@ -35,11 +35,6 @@ final class open_gate implements course_gate {
     public const POLICY = 'open';
 
     #[\Override]
-    public function policy(): string {
-        return self::POLICY;
-    }
-
-    #[\Override]
     public function locks(step $step): bool {
         return false;
     }

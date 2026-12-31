@@ -80,9 +80,6 @@ a.lf-btn:hover { color: var(--lf-text); text-decoration: none; }
 
 .lf-inspector { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
 .lf-inspector__head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.lf-inspector__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
-.lf-inspector__title:focus { outline: none; }
-.lf-inspector__title:focus-visible { outline: 2px solid var(--lf-accent); outline-offset: 2px; border-radius: 2px; }
 .lf-kicker { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--lf-muted); }
 .lf-empty, .lf-note { margin: 16px; color: var(--lf-muted); font-size: 13px; }
 .lf-note { padding: 10px 12px; border: 1px solid var(--lf-line); border-radius: var(--lf-radius); background: var(--lf-panel); }
@@ -188,6 +185,7 @@ a.lf-btn:hover { color: var(--lf-text); text-decoration: none; }
   content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--lf-muted); vertical-align: 1px;
 }
 .lf-modeline[data-order="order"]::before, .lf-modeline[data-order="rules"]::before { background: var(--lf-accent); }
+.lf-held { margin: 0; padding: 8px 14px; border-bottom: 1px solid #e7c983; background: #fff9eb; color: var(--lf-warn); font-size: 13px; }
 .lf-notice { margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--lf-line); background: var(--lf-accent-soft); color: var(--lf-accent-strong); font-size: 13px; }
 .lf-scrim { position: fixed; inset: 0; background: rgba(16, 24, 40, .18); z-index: 1040; }
 .lf-sheet {
@@ -285,8 +283,6 @@ a.lf-btn:hover { color: var(--lf-text); text-decoration: none; }
 .lf-order__actions { display: flex; gap: 2px; }
 .lf-wzcourses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .lf-wzcourse { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--lf-line); border-radius: 8px; }
-.lf-details summary { cursor: pointer; font-size: 13px; color: var(--lf-accent-strong); }
-.lf-details summary:focus-visible { outline: 2px solid var(--lf-accent); }
 .lf-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 4px; }
 @container (max-width: 599px) {
   .lf-steps__item:not([aria-current]) { padding-right: 4px; }

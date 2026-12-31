@@ -6,7 +6,6 @@
   import Icon from './Icon.svelte';
   import type { Command } from '../model/commands';
   import type { Flow, Loaded } from '../model/types';
-  import { stepKey } from '../model/types';
   import { gatesOf, stepOf } from '../model/graph';
   import type { Issue } from '../model/validate';
   import { describe, health, sourceChoices } from './viewmodel';

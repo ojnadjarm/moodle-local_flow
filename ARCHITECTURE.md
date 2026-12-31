@@ -21,7 +21,8 @@ a course's own flow (sections and activities) and a path of courses.
   core availability JSON; a one-line status says which. The right pane always holds Course settings; a step's settings open in a **card modal**
   (T2690, below); **Help** (top bar,
   `?`) is a modal with the shortcuts (sections in order, everything in order, weekly) and the how-to (T2680). Hand-made rules are kept and shown as "Custom Moodle rule"; broken links and drift are
-  flagged; an activity nobody can finish links to its own settings. The tab sits before Settings so it never falls into More.
+  flagged; an activity nobody can finish links to its own settings; one hidden from learners that others wait for is named above
+  the list with what it holds back (`model/held.ts`). The tab sits before Settings so it never falls into More.
 - **Section links**: "after section X" = one activity-completion condition per activity in X with completion tracking
   (untracked ignored, none = no condition). Per link "Until then": greyed (`showc` true) or hidden (`showc` false). Apply
   stores `sectionlinks` (the tracked cms written, show) in step settings: a later read drops leaves of cms that left the
@@ -52,7 +53,8 @@ a course's own flow (sections and activities) and a path of courses.
 - **Several paths**: a path with a cohort is taken by that cohort only, one without by who learns in all of its courses. Moodle's
   answer on access decides: a course open through any path or enrolment is open on every path (**Open**) and is told once;
   a lock never closes a course again once it opened for a learner, and who leaves the cohort is taken out of the lock the way
-  the site's cohort enrolment does it (`enrol_cohort/unenrolaction`). Two
+  the site's cohort enrolment does it (`enrol_cohort/unenrolaction`). Suspensions the path makes are listed in
+  `local_flow_waiting`; any other in its lock is a teacher's and the path leaves it. Two
   paths may write to one course: each takes back only its own part (`shared_target`), and a cohort enrolment another path
   lives on is handed over to it (`enrol_instance::other_user`).
 - **Uninstall** (`leftovers`): locks and path cohorts become plain Moodle ones; everybody stays in as they are.

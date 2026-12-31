@@ -156,6 +156,116 @@ final class lock_test extends \advanced_testcase {
     }
 
     /**
+     * Suspends or activates a learner in a path's lock, as the participants page does.
+     *
+     * @param \stdClass $course Course
+     * @param \stdClass $user Learner
+     * @param int|null $status Status, null leaves it
+     * @param int|null $timeend End date, null leaves it
+     */
+    private function by_hand(\stdClass $course, \stdClass $user, ?int $status, ?int $timeend = null): void {
+        $lock = current((new lock_enrolment())->instances($course->id));
+        enrol_get_plugin('self')->update_user_enrol($lock, $user->id, $status, null, $timeend);
+    }
+
+    /**
+     * A learner suspended by a teacher stays out after a sync, a completion and a new course before it, until the teacher
+     * lets them in again.
+     *
+     * @param string $policy Lock policy
+     */
+    #[DataProvider('locks')]
+    public function test_suspension_by_hand_holds(string $policy): void {
+        [$courses, $learner, , $path] = $this->path($policy);
+        $this->finish($courses[0], $learner);
+        $this->assertSame([true, true], $this->access($courses[1], $learner));
+        $this->by_hand($courses[1], $learner, ENROL_USER_SUSPENDED);
+        $sink = $this->redirectMessages();
+        (new lock_enrolment())->sync_path($path->id);
+        $this->assertSame([false, false], $this->access($courses[1], $learner));
+
+        $cm = get_fast_modinfo($courses[0]->id)->get_cm($courses[0]->page->cmid);
+        $completion = new \completion_info(get_course($courses[0]->id));
+        $completion->update_state($cm, COMPLETION_INCOMPLETE, $learner->id);
+        $this->finish($courses[0], $learner);
+        $this->assertSame([false, false], $this->access($courses[1], $learner));
+        $this->assertCount(0, $sink->get_messages());
+
+        $this->by_hand($courses[1], $learner, ENROL_USER_ACTIVE);
+        (new lock_enrolment())->sync_path($path->id);
+        $this->assertSame([true, true], $this->access($courses[1], $learner));
+    }
+
+    /**
+     * A waiting learner whose dates a teacher changed still gets in; one let in early and suspended again does not.
+     */
+    public function test_waiting_learner_touched_by_hand(): void {
+        [$courses, $learner, $cohort] = $this->path(lock_gate::HIDDEN);
+        $early = $this->getDataGenerator()->create_user();
+        cohort_add_member($cohort->id, $early->id);
+        $this->by_hand($courses[1], $learner, null, time() + YEARSECS);
+        $this->by_hand($courses[1], $early, ENROL_USER_ACTIVE);
+        $this->by_hand($courses[1], $early, ENROL_USER_SUSPENDED);
+        $this->finish($courses[0], $learner);
+        $this->finish($courses[0], $early);
+        $this->assertSame([true, true], $this->access($courses[1], $learner));
+        $this->assertSame([false, false], $this->access($courses[1], $early));
+    }
+
+    /**
+     * Where Moodle suspends who leaves a cohort: back in it, the path lets them in, but not who a teacher suspended.
+     */
+    public function test_back_in_the_cohort(): void {
+        set_config('unenrolaction', ENROL_EXT_REMOVED_SUSPENDNOROLES, 'enrol_cohort');
+        [$courses, $learner, $cohort] = $this->path(lock_gate::HIDDEN);
+        $held = $this->getDataGenerator()->create_user();
+        cohort_add_member($cohort->id, $held->id);
+        foreach ([$learner, $held] as $user) {
+            $this->finish($courses[0], $user);
+        }
+        $this->by_hand($courses[1], $held, ENROL_USER_SUSPENDED);
+        foreach ([$learner, $held] as $user) {
+            cohort_remove_member($cohort->id, $user->id);
+            $this->assertSame([false, false], $this->access($courses[1], $user));
+            cohort_add_member($cohort->id, $user->id);
+        }
+        $this->assertSame([true, true], $this->access($courses[1], $learner));
+        $this->assertSame([false, false], $this->access($courses[1], $held));
+    }
+
+    /**
+     * Suspensions from before the path marked its own: a teacher's holds, one that waited or an old lock closed again opens.
+     */
+    public function test_suspensions_from_before(): void {
+        global $DB;
+        [$courses, $waits, $cohort, $path] = $this->path(lock_gate::HIDDEN);
+        $gen = $this->getDataGenerator();
+        [$held, $relocked] = [$gen->create_user(), $gen->create_user()];
+        foreach ([$held, $relocked] as $user) {
+            cohort_add_member($cohort->id, $user->id);
+            $this->finish($courses[0], $user);
+            $this->by_hand($courses[1], $user, ENROL_USER_SUSPENDED);
+        }
+        $cm = get_fast_modinfo($courses[0]->id)->get_cm($courses[0]->page->cmid);
+        $completion = new \completion_info(get_course($courses[0]->id));
+        $completion->update_state($cm, COMPLETION_INCOMPLETE, $relocked->id);
+        $DB->delete_records('local_flow_waiting');
+        $DB->set_field('user_enrolments', 'timecreated', time() - HOURSECS, ['status' => ENROL_USER_SUSPENDED]);
+        $DB->set_field('user_enrolments', 'timemodified', time() - HOURSECS, ['userid' => $waits->id]);
+
+        (new lock_enrolment())->mark_waiting();
+        (new lock_enrolment())->sync_path($path->id);
+        $this->assertSame([false, false], $this->access($courses[1], $waits));
+        foreach ([$waits, $relocked] as $user) {
+            $this->finish($courses[0], $user);
+            $this->assertSame([true, true], $this->access($courses[1], $user));
+        }
+        $this->assertSame([false, false], $this->access($courses[1], $held));
+        (new lock_enrolment())->sync_path($path->id);
+        $this->assertSame([false, false], $this->access($courses[1], $held));
+    }
+
+    /**
      * Off keeps today's behaviour: every course open, nothing enforced.
      */
     public function test_off_leaves_every_course_open(): void {

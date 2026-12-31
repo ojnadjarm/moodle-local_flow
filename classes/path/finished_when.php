@@ -88,18 +88,4 @@ final class finished_when {
         }
         return (bool) $cmids;
     }
-
-    /**
-     * Why nobody can finish the step, empty when they can.
-     *
-     * @param int $courseid Course id
-     * @param array $rule Rule from rule()
-     * @return string
-     */
-    public function problem(int $courseid, array $rule): string {
-        if ($rule['type'] === self::COURSE) {
-            return $this->port->health($courseid)['criteria'] ? '' : get_string('problem:nocriteria', 'local_flow');
-        }
-        return $rule['cmids'] ? '' : get_string('problem:nothingpicked', 'local_flow');
-    }
 }

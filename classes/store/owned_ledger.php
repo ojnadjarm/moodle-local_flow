@@ -95,16 +95,4 @@ final class owned_ledger {
         }
         return $rows;
     }
-
-    /**
-     * Owners of one object across flows.
-     *
-     * @param string $kind Kind
-     * @param int $targetid Target id
-     * @return \stdClass[]
-     */
-    public function owners(string $kind, int $targetid): array {
-        global $DB;
-        return array_values($DB->get_records('local_flow_owned', ['kind' => $kind, 'targetid' => $targetid]));
-    }
 }

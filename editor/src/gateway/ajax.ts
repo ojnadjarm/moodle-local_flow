@@ -40,14 +40,6 @@ export class AjaxGateway implements FlowGateway {
     return this.call('local_flow_undo_flow', { scope, id });
   }
 
-  async savePath(id: number, contextid: number, flow: Partial<Flow>): Promise<number> {
-    return (await this.call<{ id: number }>('local_flow_save_path', { id, contextid, json: JSON.stringify(flow) })).id;
-  }
-
-  deletePath(id: number): Promise<ApplyResult> {
-    return this.call('local_flow_delete_path', { id });
-  }
-
   searchCourses(query: string, contextid: number): Promise<FoundCourse[]> {
     return this.call('local_flow_search_courses', { query, contextid });
   }

@@ -49,7 +49,7 @@ final class flow_test extends \basic_testcase {
             gate::ends(20),
         ];
         foreach ($gates as $gate) {
-            $this->assertTrue($gate->equals(gate::from_array($gate->to_array())), $gate->type);
+            $this->assertEquals($gate->to_array(), gate::from_array($gate->to_array())->to_array(), $gate->type);
         }
     }
 

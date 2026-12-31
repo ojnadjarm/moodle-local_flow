@@ -177,11 +177,50 @@ final class lock_enrolment {
         foreach (array_slice($userids, 0, $cap) as $userid) {
             $done = [];
             $enters = !isset($in[$userid]) && is_enrolled($context, (int) $userid, '', true);
-            if ($enters && !$this->opens($path, $step, (int) $userid, $rules, $done)) {
+            if ($enters && !$this->opens($step, (int) $userid, $rules, $done)) {
                 $lose++;
             }
         }
         return [$lose, $sampled];
+    }
+
+    /**
+     * Tells suspensions made before the path marked its own apart: one changed after it was made, in a course the path has
+     * open for the learner, is a teacher's; the others are the path's.
+     */
+    public function mark_waiting(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/cohort/lib.php');
+        foreach ($this->repository->paths() as $path) {
+            $rules = $this->rules($path);
+            foreach ($path->steps() as $step) {
+                $instance = $this->instance($step->instanceid, $path->id);
+                $suspended = ['enrolid' => $instance->id ?? 0, 'status' => ENROL_USER_SUSPENDED];
+                foreach ($DB->get_records('user_enrolments', $suspended) as $ue) {
+                    $done = [];
+                    $byhand = $ue->timemodified > $ue->timecreated && $path->cohortid
+                        && cohort_is_member($path->cohortid, $ue->userid)
+                        && $this->opens($step, (int) $ue->userid, $rules, $done);
+                    if (!$byhand) {
+                        $this->suspended($instance, (int) $ue->userid);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Marks a learner's suspension in a lock as the path's own, so that it may end it.
+     *
+     * @param \stdClass $instance Lock instance
+     * @param int $userid User id
+     */
+    private function suspended(\stdClass $instance, int $userid): void {
+        global $DB;
+        $ueid = $DB->get_field('user_enrolments', 'id', ['enrolid' => $instance->id, 'userid' => $userid], MUST_EXIST);
+        if (!$DB->record_exists('local_flow_waiting', ['userenrolmentid' => $ueid])) {
+            $DB->insert_record('local_flow_waiting', ['userenrolmentid' => $ueid]);
+        }
     }
 
     /**
@@ -212,7 +251,8 @@ final class lock_enrolment {
     }
 
     /**
-     * Lets one learner into the courses of a path that open for them; a course once open is never locked again.
+     * Lets one learner into the courses of a path that open for them; a course once open is never locked again, and who a
+     * teacher suspended stays out.
      *
      * @param flow $path Path
      * @param int $userid User id
@@ -234,12 +274,15 @@ final class lock_enrolment {
             $ue = $DB->get_record('user_enrolments', ['enrolid' => $instance->id, 'userid' => $userid]);
             if (!$member) {
                 if ($ue) {
-                    $this->leave($instance, $userid);
+                    $this->leave($instance, $ue);
                 }
                 continue;
             }
             $active = $ue && (int) $ue->status === ENROL_USER_ACTIVE;
-            if ($this->opens($path, $step, $userid, $rules, $done)) {
+            if ($ue && !$active && !$DB->record_exists('local_flow_waiting', ['userenrolmentid' => $ue->id])) {
+                continue;
+            }
+            if ($this->opens($step, $userid, $rules, $done)) {
                 $was = $active || !$notify || can_access_course(get_course($step->instanceid), $userid, '', true);
                 if (!$ue) {
                     $plugin->enrol_user($instance, $userid, $instance->roleid);
@@ -252,6 +295,7 @@ final class lock_enrolment {
             } else if ($instance->mode === lock_gate::HIDDEN) {
                 if (!$ue) {
                     $plugin->enrol_user($instance, $userid, $instance->roleid, 0, 0, ENROL_USER_SUSPENDED);
+                    $this->suspended($instance, $userid);
                 }
             } else if ($ue && !$active) {
                 $plugin->unenrol_user($instance, $userid);
@@ -263,17 +307,18 @@ final class lock_enrolment {
      * Takes out a learner who left the path's cohort the way the site's cohort enrolment does.
      *
      * @param \stdClass $instance Lock instance
-     * @param int $userid User id
+     * @param \stdClass $ue The learner's enrolment in it
      */
-    private function leave(\stdClass $instance, int $userid): void {
+    private function leave(\stdClass $instance, \stdClass $ue): void {
         global $CFG;
         require_once($CFG->libdir . '/enrollib.php');
         $plugin = enrol_get_plugin('self');
         $action = get_config('enrol_cohort', 'unenrolaction');
         if ($action === false || (int) $action === ENROL_EXT_REMOVED_UNENROL) {
-            $plugin->unenrol_user($instance, $userid);
-        } else {
-            $plugin->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
+            $plugin->unenrol_user($instance, $ue->userid);
+        } else if ((int) $ue->status === ENROL_USER_ACTIVE) {
+            $plugin->update_user_enrol($instance, $ue->userid, ENROL_USER_SUSPENDED);
+            $this->suspended($instance, (int) $ue->userid);
         }
     }
 
@@ -281,14 +326,13 @@ final class lock_enrolment {
      * Whether every "after" gate of a course has one finished source, or the course itself is finished; missing sources
      * do not hold it back.
      *
-     * @param flow $path Path
      * @param step $step Course step
      * @param int $userid User id
      * @param array $rules Rules by course id
      * @param bool[] $done Finished per course id, filled as read
      * @return bool
      */
-    private function opens(flow $path, step $step, int $userid, array $rules, array &$done): bool {
+    private function opens(step $step, int $userid, array $rules, array &$done): bool {
         foreach ($step->gates_of(gate::AFTER) as $gate) {
             $open = false;
             foreach ($gate->sources as $source) {

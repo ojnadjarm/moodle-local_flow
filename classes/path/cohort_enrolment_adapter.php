@@ -32,11 +32,6 @@ final class cohort_enrolment_adapter implements enrolment_port {
     private string $pending = '';
 
     #[\Override]
-    public function available(): bool {
-        return enrol_is_enabled('cohort');
-    }
-
-    #[\Override]
     public function cohorts(int $courseid): array {
         global $DB;
         $cohorts = [];

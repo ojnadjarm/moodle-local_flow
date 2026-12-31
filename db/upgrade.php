@@ -29,6 +29,7 @@
  * @return bool
  */
 function xmldb_local_flow_upgrade($oldversion) {
+    global $DB;
     if ($oldversion < 2026121620) {
         // Paths read Moodle's completion instead of writing it.
         foreach ((new \local_flow\upgrade\finished_migration())->run() as $line) {
@@ -40,6 +41,18 @@ function xmldb_local_flow_upgrade($oldversion) {
         // Deleting a path that shared a course used to leave its lock there.
         \local_flow\path\leftovers::release(false);
         upgrade_plugin_savepoint(true, 2026123100, 'local', 'flow');
+    }
+    if ($oldversion < 2026123102) {
+        $table = new xmldb_table('local_flow_waiting');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_field('userenrolmentid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('userenrolmentid', XMLDB_KEY_FOREIGN_UNIQUE, ['userenrolmentid'], 'user_enrolments', ['id']);
+        if (!$DB->get_manager()->table_exists($table)) {
+            $DB->get_manager()->create_table($table);
+        }
+        (new \local_flow\path\lock_enrolment())->mark_waiting();
+        upgrade_plugin_savepoint(true, 2026123102, 'local', 'flow');
     }
     return true;
 }

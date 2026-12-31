@@ -62,23 +62,6 @@ export class FakeGateway implements FlowGateway {
     return { revisionid: this.nextId++, applied: ['undo'], skipped: [] };
   }
 
-  async savePath(id: number, contextid: number, flow: Partial<Flow>): Promise<number> {
-    this.calls.push(`savePath ${id}`);
-    const pathid = id || this.nextId++;
-    const existing = this.data.get(this.key('path', pathid));
-    const base: Flow = existing?.flow ?? { id: pathid, scope: 'path', contextid, courseid: 0, name: '', mode: 'guided', accesspolicy: 'open',
-      cohortid: 0, settings: {}, needsupdate: false, steps: [], suggested: [] };
-    const saved = { ...base, ...clone(flow), id: pathid, scope: 'path' as const };
-    this.data.set(this.key('path', pathid), { ...(existing ?? { courses: [], cohorts: [], history: [], canundo: false, readonly: false }), flow: saved });
-    return pathid;
-  }
-
-  async deletePath(id: number): Promise<ApplyResult> {
-    this.calls.push(`deletePath ${id}`);
-    this.data.delete(this.key('path', id));
-    return { revisionid: 0, applied: [], skipped: [] };
-  }
-
   async searchCourses(query: string): Promise<FoundCourse[]> {
     this.calls.push(`search ${query}`);
     const q = query.toLowerCase();

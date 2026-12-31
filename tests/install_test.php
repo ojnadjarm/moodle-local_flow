@@ -51,9 +51,11 @@ final class install_test extends \advanced_testcase {
         global $PAGE;
         $this->resetAfterTest();
         $gen = $this->getDataGenerator();
-        $course = $gen->create_course();
-        $this->setUser($gen->create_and_enrol($course, 'student'));
-        (new flow_repository())->save(registry::path('linear', 'Starters', \context_system::instance()->id, [$course->id]), 2);
+        $courses = [$gen->create_course()->id, $gen->create_course()->id];
+        $student = $gen->create_user();
+        array_map(fn($courseid) => $gen->enrol_user($student->id, $courseid, 'student'), $courses);
+        $this->setUser($student);
+        (new flow_repository())->save(registry::path('linear', 'Starters', \context_system::instance()->id, $courses), 2);
         $PAGE->set_url('/');
         $menu = new \core\navigation\views\primary($PAGE);
 

@@ -129,7 +129,6 @@ final class repository_test extends \advanced_testcase {
         $ledger->own(1, 'enrol_instance', 44, 'def', $last, ['cohortid' => 3]);
         $this->assertSame('def', $ledger->get(1, 'enrol_instance', 44)->datahash);
         $this->assertSame(['cohortid' => 3], $ledger->all(1)[0]->ownerdata);
-        $this->assertCount(1, $ledger->owners('enrol_instance', 44));
         $ledger->disown(1, 'enrol_instance', 44);
         $this->assertNull($ledger->get(1, 'enrol_instance', 44));
     }

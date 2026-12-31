@@ -53,11 +53,6 @@ final class lock_gate implements course_gate {
     }
 
     #[\Override]
-    public function policy(): string {
-        return $this->mode;
-    }
-
-    #[\Override]
     public function locks(step $step): bool {
         return (bool) $step->gates_of(gate::AFTER);
     }

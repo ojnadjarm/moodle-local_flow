@@ -7,8 +7,6 @@ export interface FlowGateway {
   preview(scope: Scope, id: number, flow: Flow): Promise<PlannedWrite[]>;
   apply(scope: Scope, id: number, flow: Flow): Promise<ApplyResult>;
   undo(scope: Scope, id: number): Promise<ApplyResult>;
-  savePath(id: number, contextid: number, flow: Partial<Flow>): Promise<number>;
-  deletePath(id: number): Promise<ApplyResult>;
   searchCourses(query: string, contextid: number): Promise<FoundCourse[]>;
   /** Courses already picked, as Moodle has them now. */
   readCourses(ids: number[], contextid: number): Promise<FoundCourse[]>;

@@ -127,6 +127,18 @@ final class observer {
     }
 
     /**
+     * A suspension that ended is no longer the path's own: one that comes after it is somebody else's.
+     *
+     * @param \core\event\base $event user_enrolment_updated or user_enrolment_deleted
+     */
+    public static function enrolment_changed(\core\event\base $event): void {
+        global $DB;
+        if (!$DB->record_exists('user_enrolments', ['id' => $event->objectid, 'status' => ENROL_USER_SUSPENDED])) {
+            $DB->delete_records('local_flow_waiting', ['userenrolmentid' => $event->objectid]);
+        }
+    }
+
+    /**
      * Someone joined or left a cohort: their place on locked paths taken by that cohort follows.
      *
      * @param \core\event\base $event cohort_member_added or cohort_member_removed

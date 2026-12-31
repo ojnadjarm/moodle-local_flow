@@ -89,7 +89,6 @@ final class finished_when_test extends \advanced_testcase {
         $this->assertSame($expected, $default['cmids']);
         $picked = $finished->rule($course->id, ['finished' => ['type' => 'activities', 'cmids' => [$cms['none']->cmid]]]);
         $this->assertSame([], $picked['cmids']);
-        $this->assertNotSame('', $finished->problem($course->id, $picked));
     }
 
     /**
@@ -110,12 +109,10 @@ final class finished_when_test extends \advanced_testcase {
         $this->assertTrue($finished->done($course->id, $rule, $student->id));
 
         $this->assertSame(finished_when::COURSE, $finished->rule($course->id, ['finished' => ['type' => 'course']])['type']);
-        $this->assertNotSame('', $finished->problem($course->id, ['type' => finished_when::COURSE, 'cmids' => []]));
         $data = (object) ['id' => $course->id, 'criteria_activity' => [$cms['grade']->cmid => 1]];
         (new \completion_criteria_activity())->update_config($data);
         $course = get_course($course->id);
         $this->assertSame(finished_when::COURSE, $finished->rule($course->id, [])['type']);
-        $this->assertSame('', $finished->problem($course->id, ['type' => finished_when::COURSE, 'cmids' => []]));
         $this->assertFalse($finished->done($course->id, ['type' => finished_when::COURSE], $student->id));
         $ccompletion = new \completion_completion(['userid' => $student->id, 'course' => $course->id]);
         $ccompletion->mark_complete();

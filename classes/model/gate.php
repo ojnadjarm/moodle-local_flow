@@ -319,14 +319,4 @@ final class gate {
         };
         return $meaning ? $gate->with_meaning($meaning) : $gate;
     }
-
-    /**
-     * Whether two gates say the same.
-     *
-     * @param gate $other Other gate
-     * @return bool
-     */
-    public function equals(gate $other): bool {
-        return $this->to_array() == $other->to_array();
-    }
 }

@@ -29,9 +29,7 @@ describe('AjaxGateway', () => {
     const flow = courseFlow().flow;
     await gateway.preview('course', 7, flow);
     await gateway.apply('course', 7, flow);
-    await gateway.savePath(0, 5, flow);
-    expect(args.map((a) => Object.keys(a).sort())).toEqual([['contextid', 'flow', 'id', 'scope'], ['contextid', 'flow', 'id', 'scope'],
-      ['contextid', 'id', 'json']]);
+    expect(args.map((a) => Object.keys(a).sort())).toEqual([['contextid', 'flow', 'id', 'scope'], ['contextid', 'flow', 'id', 'scope']]);
   });
 
   it('opens a new path by its context and stores it only on apply', async () => {

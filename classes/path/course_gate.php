@@ -32,13 +32,6 @@ use local_flow\model\step;
  */
 interface course_gate {
     /**
-     * Policy name stored on the path.
-     *
-     * @return string
-     */
-    public function policy(): string;
-
-    /**
      * Whether the policy holds a course step back until the courses before it are finished.
      *
      * @param step $step Course step

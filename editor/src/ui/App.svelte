@@ -24,6 +24,7 @@
   import type { Flow, FoundCourse, Loaded, PlannedWrite } from '../model/types';
   import { stepKey } from '../model/types';
   import { stepOf } from '../model/graph';
+  import { heldBack } from '../model/held';
   import { validate } from '../model/validate';
   import type { EditorConfig } from '../main';
   import { conflictKeys, iconOf, losing, nameOf, rows } from './viewmodel';
@@ -56,6 +57,7 @@
   const path = $derived(config.scope === 'path');
   const issues = $derived(loaded && flow ? validate(flow, loaded) : []);
   const list = $derived(loaded && flow ? rows(loaded, flow, issues, conflicts) : []);
+  const held = $derived(!path && loaded && flow ? heldBack(flow, loaded.targets ?? []) : []);
   const order = $derived(!path && flow ? orderState(flow) : 'order');
   const fresh = $derived(!path && !readonly && order === 'none' && !!loaded && orderState(loaded.flow) === 'none');
   const wanted = (f: Flow): Flow => ({ ...f, mode: inferMode(f) });
@@ -305,6 +307,9 @@
       <p class="lf-modeline" data-order={order}>{t(`ui:order:${order}`)}
         {#if fresh}<button type="button" class="lf-linkbtn" onclick={() => (sheet = 'help')}>{t('ui:help:hint')}</button>{/if}
       </p>
+      {#each held as h, i (i)}
+        <p class="lf-held"><Icon name="warn" /> {t('ui:heldback', { hidden: `“${h.hidden}”`, waiting: h.waiting.map((name) => `“${name}”`).join(', ') })}</p>
+      {/each}
     {/if}
     {#if notice}<p class="lf-notice" role="status">{notice}
       {#if removed}<button type="button" class="lf-linkbtn" bind:this={undoButton} title={t('ui:undo')} onclick={undoRemove}>{t('ui:undoremove')}</button>{/if}

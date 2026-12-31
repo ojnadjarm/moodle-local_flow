@@ -8,7 +8,7 @@ const LIMIT = 100;
 /** The flow being edited: commands, local undo and redo, and whether it differs from what was loaded. */
 export class FlowStore {
   private current: Flow;
-  private baseline: string;
+  private readonly baseline: string;
   private past: Flow[] = [];
   private future: Flow[] = [];
   private readonly listeners = new Set<Listener>();
@@ -62,14 +62,6 @@ export class FlowStore {
     if (!next) return;
     this.past.push(this.current);
     this.set(next);
-  }
-
-  /** Starts over from a flow Moodle sent; history is cleared. */
-  reset(flow: Flow): void {
-    this.past = [];
-    this.future = [];
-    this.baseline = JSON.stringify(flow);
-    this.set(flow);
   }
 
   private set(flow: Flow): void {

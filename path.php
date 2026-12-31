@@ -43,7 +43,7 @@ navigation_node::override_active_url($listurl);
 $PAGE->navbar->add($name);
 
 echo $OUTPUT->header();
-$editor = new \local_flow\output\editor_page('path', $id, ['listurl' => $listurl->out(false),
-    'wizard' => $id ? (bool) $wizard : true, 'contextid' => $context->id]);
+$editor = new \local_flow\output\editor_page('path', $id, ['wizard' => $id ? (bool) $wizard : true,
+    'contextid' => $context->id]);
 echo $PAGE->get_renderer('local_flow')->render($editor);
 echo $OUTPUT->footer();

@@ -12,7 +12,6 @@ export interface EditorConfig {
   wwwroot: string;
   sesskey: string;
   strings: Record<string, string>;
-  listurl?: string;
   contextid?: number;
   wizard?: boolean;
 }
