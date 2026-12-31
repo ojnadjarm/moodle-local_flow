@@ -250,10 +250,8 @@ final class lock_test extends \advanced_testcase {
         $completion = new \completion_info(get_course($courses[0]->id));
         $completion->update_state($cm, COMPLETION_INCOMPLETE, $relocked->id);
         $DB->delete_records('local_flow_waiting');
-        $DB->set_field('user_enrolments', 'timecreated', time() - HOURSECS, ['status' => ENROL_USER_SUSPENDED]);
-        $DB->set_field('user_enrolments', 'timemodified', time() - HOURSECS, ['userid' => $waits->id]);
 
-        (new lock_enrolment())->mark_waiting();
+        (new \local_flow\task\mark_waiting())->execute();
         (new lock_enrolment())->sync_path($path->id);
         $this->assertSame([false, false], $this->access($courses[1], $waits));
         foreach ([$waits, $relocked] as $user) {

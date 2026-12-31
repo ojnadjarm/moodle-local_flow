@@ -51,7 +51,15 @@ function xmldb_local_flow_upgrade($oldversion) {
         if (!$DB->get_manager()->table_exists($table)) {
             $DB->get_manager()->create_table($table);
         }
-        (new \local_flow\path\lock_enrolment())->mark_waiting();
+        // Never changed since the path made them; the task sorts the others, as an upgrade cannot read courses.
+        $DB->execute("INSERT INTO {local_flow_waiting} (userenrolmentid)
+                           SELECT ue.id
+                             FROM {user_enrolments} ue
+                             JOIN {enrol} e ON e.id = ue.enrolid
+                        LEFT JOIN {local_flow_waiting} w ON w.userenrolmentid = ue.id
+                            WHERE e.enrol = 'self' AND e.customchar1 = 'local_flow' AND ue.status = 1
+                                  AND ue.timemodified <= ue.timecreated AND w.id IS NULL");
+        \core\task\manager::queue_adhoc_task(new \local_flow\task\mark_waiting(), true);
         upgrade_plugin_savepoint(true, 2026123102, 'local', 'flow');
     }
     return true;

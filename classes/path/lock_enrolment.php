@@ -185,8 +185,8 @@ final class lock_enrolment {
     }
 
     /**
-     * Tells suspensions made before the path marked its own apart: one changed after it was made, in a course the path has
-     * open for the learner, is a teacher's; the others are the path's.
+     * Tells suspensions from before the path marked its own apart: in a course the path has open for the learner it is a
+     * teacher's, elsewhere the path's.
      */
     public function mark_waiting(): void {
         global $CFG, $DB;
@@ -198,8 +198,7 @@ final class lock_enrolment {
                 $suspended = ['enrolid' => $instance->id ?? 0, 'status' => ENROL_USER_SUSPENDED];
                 foreach ($DB->get_records('user_enrolments', $suspended) as $ue) {
                     $done = [];
-                    $byhand = $ue->timemodified > $ue->timecreated && $path->cohortid
-                        && cohort_is_member($path->cohortid, $ue->userid)
+                    $byhand = $path->cohortid && cohort_is_member($path->cohortid, $ue->userid)
                         && $this->opens($step, (int) $ue->userid, $rules, $done);
                     if (!$byhand) {
                         $this->suspended($instance, (int) $ue->userid);
