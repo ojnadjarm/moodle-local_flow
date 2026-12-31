@@ -161,6 +161,36 @@ final class flow {
     }
 
     /**
+     * Copy without a step; what waited for it waits for what it waited for.
+     *
+     * @param string $key Step key
+     * @return self
+     */
+    public function around_step(string $key): self {
+        $before = $this->steps[$key]->gates_of(gate::AFTER);
+        $steps = [];
+        foreach ($this->steps as $step) {
+            $gates = [];
+            foreach ($step->gates as $gate) {
+                $others = array_filter($gate->sources, fn(source $s) => $s->key() !== $key);
+                if (count($others) === count($gate->sources)) {
+                    $gates[] = $gate;
+                    continue;
+                }
+                foreach ($before as $earlier) {
+                    $sources = [];
+                    foreach (array_merge($others, $earlier->sources) as $source) {
+                        $sources[$source->key()] = $source;
+                    }
+                    $gates[] = gate::after($sources, $gate->mode, $gate->min, $gate->show);
+                }
+            }
+            $steps[] = $step->with_gates($gates);
+        }
+        return $this->with(['steps' => $steps])->without_step($key);
+    }
+
+    /**
      * Copy with some fields replaced.
      *
      * @param array $changes Field => value

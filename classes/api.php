@@ -44,7 +44,8 @@ final class api {
     }
 
     /**
-     * A path for a learner taking it.
+     * A path for a learner taking it. A step is blocked where a teacher suspended the learner in a course of a locked
+     * order and nothing else holds it back; outside a lock such a course is left out.
      *
      * @param int $pathid Path id
      * @param int $userid User id

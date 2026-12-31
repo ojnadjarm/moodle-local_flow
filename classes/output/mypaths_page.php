@@ -48,7 +48,7 @@ class mypaths_page implements renderable, templatable {
         $chips = ['done' => 'bg-success text-white', 'upnext' => 'bg-primary text-white', 'open' => 'bg-info text-white',
             'waiting' => 'bg-secondary text-dark', 'locked' => 'bg-dark text-white'];
         $paths = [];
-        foreach ($this->graphs as $graph) {
+        foreach (array_filter($this->graphs, fn($graph) => $graph['steps']) as $graph) {
             $courses = [];
             foreach ($graph['steps'] as $step) {
                 $locked = $step['state'] === 'waiting' && $step['enforced'];

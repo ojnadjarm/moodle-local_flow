@@ -58,11 +58,12 @@ final class path_state {
      * @param bool[] $done Finished per course id
      * @param string[] $names Names per id of the courses the learner sees
      * @param bool[] $enter Moodle lets the learner in, per course id
+     * @param bool[] $held A teacher's suspension keeps the learner out, per course id
      * @param int $userid User id
      * @param int $now Time now
-     * @return array[] Each: state, reason, enforced (Moodle keeps the learner out), enter
+     * @return array[] Each: state, reason, enforced (Moodle keeps the learner out), enter, blocked (held, no longer waiting)
      */
-    public function states(flow $path, array $done, array $names, array $enter, int $userid, int $now): array {
+    public function states(flow $path, array $done, array $names, array $enter, array $held, int $userid, int $now): array {
         $states = [];
         $upnext = false;
         $policy = $this->gate ?? gates::of($path->accesspolicy);
@@ -72,12 +73,14 @@ final class path_state {
                 continue;
             }
             $locked = $policy->enforced($path, $step, $userid);
-            $enters = $enter[$courseid] || (!$locked && enrol_selfenrol_available($courseid));
+            $enters = $enter[$courseid] || (!$locked && !$held[$courseid] && enrol_selfenrol_available($courseid));
             $after = $this->waits_for($step->gates_of(gate::AFTER), $done, $names);
             $starts = $this->starts($step->gates_of(gate::STARTS), $now);
+            $blocked = $held[$courseid] && (!empty($done[$courseid]) || !$locked || $after === '');
             $reason = '';
             if (!empty($done[$courseid])) {
                 $state = self::DONE;
+                $reason = $blocked ? get_string('reason:noaccess', 'local_flow') : '';
             } else if (!$enters && !($locked && $after !== '')) {
                 $state = self::WAITING;
                 $reason = get_string('reason:noaccess', 'local_flow');
@@ -93,7 +96,8 @@ final class path_state {
                 $state = self::UPNEXT;
                 $upnext = true;
             }
-            $states[$courseid] = ['state' => $state, 'reason' => $reason, 'enforced' => !$enters, 'enter' => $enters];
+            $states[$courseid] = ['state' => $state, 'reason' => $reason, 'enforced' => !$enters, 'enter' => $enters,
+                'blocked' => $blocked];
         }
         return $states;
     }

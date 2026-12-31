@@ -24,7 +24,9 @@
 
 namespace local_flow\path;
 
+use local_flow\api;
 use local_flow\model\flow;
+use local_flow\output\mypaths_page;
 use local_flow\service\path_service;
 use local_flow\template\registry;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -44,6 +46,9 @@ require_once($CFG->dirroot . '/local/flow/lib.php');
  */
 #[CoversClass(lock_enrolment::class)]
 #[CoversClass(waiting_dialog::class)]
+#[CoversClass(path_reader::class)]
+#[CoversClass(path_state::class)]
+#[CoversClass(mypaths_page::class)]
 #[CoversClass(\local_flow\observer::class)]
 #[CoversClass(\local_flow\upgrade\enrolment_migration::class)]
 final class suspended_test extends \advanced_testcase {
@@ -58,10 +63,12 @@ final class suspended_test extends \advanced_testcase {
     /**
      * A course finished by its one page.
      *
+     * @param string|null $name Full name
      * @return \stdClass Course, with page
      */
-    private function course(): \stdClass {
-        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+    private function course(?string $name = null): \stdClass {
+        $options = ['enablecompletion' => 1] + ($name === null ? [] : ['fullname' => $name]);
+        $course = $this->getDataGenerator()->create_course($options);
         $options = ['course' => $course->id, 'completion' => COMPLETION_TRACKING_MANUAL];
         $course->page = $this->getDataGenerator()->create_module('page', $options);
         return $course;
@@ -193,6 +200,124 @@ final class suspended_test extends \advanced_testcase {
     private function tasks(): void {
         enrol_cohort_sync(new \null_progress_trace());
         (new \local_flow\task\sync_locks())->execute();
+    }
+
+    /**
+     * What My paths shows of a path: the count, then per course its name, chip and reason, with "=" before what opens.
+     *
+     * @param flow $path Path
+     * @param \stdClass $user Learner
+     * @return string[]
+     */
+    private function sees(flow $path, \stdClass $user): array {
+        global $PAGE;
+        $page = new mypaths_page([api::path_graph($path->id, $user->id)]);
+        $seen = $page->export_for_template($PAGE->get_renderer('core'))['paths'][0] ?? null;
+        return $seen ? array_merge([$seen['summary']], array_map(
+            fn($c) => rtrim(($c['url'] ? '=' : '') . $c['name'] . ' ' . $c['chip'] . ' ' . $c['reason']),
+            $seen['courses']
+        )) : [];
+    }
+
+    /**
+     * The blocked courses of a path, as the api tells other plugins.
+     *
+     * @param flow $path Path
+     * @param \stdClass $user Learner
+     * @return string[] Names
+     */
+    private function blocked(flow $path, \stdClass $user): array {
+        return array_column(array_filter(api::path_graph($path->id, $user->id)['steps'], fn($s) => $s['blocked']), 'name');
+    }
+
+    /**
+     * An open path leaves out the course a learner is suspended in; the rest joins up and can be finished.
+     */
+    public function test_open_path_leaves_the_course_out(): void {
+        $courses = [$a, $b, $c] = [$this->course('A'), $this->course('B'), $this->course('C')];
+        [$held, $other] = [$this->getDataGenerator()->create_user(), $this->getDataGenerator()->create_user()];
+        $path = $this->path($courses, open_gate::POLICY, $this->cohort($held, $other));
+        $this->dialog($b, $held, ['status' => ENROL_USER_SUSPENDED]);
+        $this->assertSame(['0 of 2 courses done', '=A Up next', '=C Later After “A” is finished'], $this->sees($path, $held));
+        $this->assertSame('0 of 3 courses done', $this->sees($path, $other)[0]);
+        $edges = api::path_graph($path->id, $held->id)['edges'];
+        $this->assertSame([[(int) $a->id, (int) $c->id]], array_map(fn($e) => [$e['from'], $e['to']], $edges));
+        $this->finish($a, $held);
+        $this->assertSame(['1 of 2 courses done', '=A Done', '=C Up next'], $this->sees($path, $held));
+        $this->finish($c, $held);
+        $this->assertSame([[2, 2]], array_map(fn($p) => [$p['done'], $p['total']], api::paths_for_user($held->id)));
+
+        foreach ([$a, $c] as $course) {
+            $this->dialog($course, $held, ['status' => ENROL_USER_SUSPENDED]);
+        }
+        $this->assertSame([], $this->sees($path, $held), 'No empty card');
+        $this->dialog($b, $held, ['status' => ENROL_USER_ACTIVE]);
+        $this->assertSame(['0 of 1 courses done', '=B Up next'], $this->sees($path, $held));
+    }
+
+    /**
+     * A locked order keeps the course in its place, blocked, the first one too; later courses wait for it, finished ones stay
+     * open.
+     *
+     * @param string $policy Next course lock
+     */
+    #[DataProvider('locks')]
+    public function test_locked_order_shows_the_course_blocked(string $policy): void {
+        $courses = [$a, $b] = [$this->course('A'), $this->course('B'), $this->course('C')];
+        $held = $this->getDataGenerator()->create_user();
+        $path = $this->path($courses, $policy, $this->cohort($held));
+        $ask = 'Locked Not open to you. Ask your teacher.';
+        $later = 'C Locked After “B” is finished';
+        $this->dialog($a, $held, ['status' => ENROL_USER_SUSPENDED]);
+        $this->assertSame(['0 of 3 courses done', "A $ask", 'B Locked After “A” is finished', $later], $this->sees($path, $held));
+        $this->assertSame(['A'], $this->blocked($path, $held));
+        $this->dialog($a, $held, ['status' => ENROL_USER_ACTIVE]);
+        $this->assertSame([], $this->blocked($path, $held));
+
+        $this->finish($a, $held);
+        $this->dialog($b, $held, ['status' => ENROL_USER_SUSPENDED]);
+        $this->assertSame(['1 of 3 courses done', '=A Done', "B $ask", $later], $this->sees($path, $held));
+        $this->assertSame(['B'], $this->blocked($path, $held));
+        $this->dialog($a, $held, ['status' => ENROL_USER_SUSPENDED]);
+        $this->assertSame('A Done Not open to you. Ask your teacher.', $this->sees($path, $held)[1]);
+
+        $this->getDataGenerator()->enrol_user($held->id, $b->id, 'student');
+        $this->assertSame('=B Up next', $this->sees($path, $held)[2], 'Open through another enrolment');
+    }
+
+    /**
+     * Kept out while waiting: the course waits like any other until the learner's turn, then it is blocked.
+     */
+    public function test_kept_out_shows_blocked_when_the_turn_comes(): void {
+        $courses = [$a, $b] = [$this->course('A'), $this->course('B')];
+        [$held, $other] = [$this->getDataGenerator()->create_user(), $this->getDataGenerator()->create_user()];
+        $path = $this->path($courses, lock_gate::HIDDEN, $this->cohort($held, $other));
+        $this->dialog($b, $held, ['local_flow_keepout' => 1]);
+        $this->assertSame($this->sees($path, $other), $this->sees($path, $held));
+        $this->assertSame([], $this->blocked($path, $held));
+        $this->finish($a, $held);
+        $this->assertSame('B Locked Not open to you. Ask your teacher.', $this->sees($path, $held)[2]);
+        $this->assertSame(['B'], $this->blocked($path, $held));
+    }
+
+    /**
+     * One course on an open and on a locked path: left out of the one, blocked in the other.
+     */
+    public function test_each_path_follows_its_own_rule(): void {
+        [$a, $b, $c] = [$this->course('A'), $this->course('B'), $this->course('C')];
+        $held = $this->getDataGenerator()->create_user();
+        $open = $this->path([$c, $b], open_gate::POLICY, $this->cohort($held));
+        $locked = $this->path([$a, $b], lock_gate::HIDDEN, $this->cohort($held));
+        $this->finish($a, $held);
+        foreach ([$open, $locked] as $path) {
+            $lock = (new lock_enrolment())->instance($b->id, $path->id);
+            enrol_get_plugin('self')->update_user_enrol($lock, $held->id, ENROL_USER_SUSPENDED);
+        }
+        $this->assertSame(['0 of 1 courses done', '=C Up next'], $this->sees($open, $held));
+        $this->assertSame(
+            ['1 of 2 courses done', '=A Done', 'B Locked Not open to you. Ask your teacher.'],
+            $this->sees($locked, $held)
+        );
     }
 
     /**

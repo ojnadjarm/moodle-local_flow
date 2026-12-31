@@ -60,6 +60,9 @@ a course's own flow (sections and activities) and a path of courses.
   in `local_flow_waiting`; any other is a teacher's: the path leaves it, also after leaving the cohort and coming back, and opens no
   second way in beside one in another enrolment. Who waits for their turn is suspended already, so the Edit enrolment dialog
   gets a tick, "Keep this learner out when their turn comes" (`waiting_dialog`); the bulk edit to Suspended does the same.
+  What the learner sees is about that course only (`path_reader::without_held`): in a locked order (under the lock, or waited for by a
+  course that is, so the first one too) it keeps its place, **Locked** with "Ask your teacher" once its turn has come (`blocked` in the
+  `api`); anywhere else it is left out, with its count, and the courses around it join up.
 - **Uninstall** (`leftovers`): locks and path cohorts become plain Moodle ones; everybody stays in as they are.
 - Every write goes through **Save** (top bar, Ctrl+S; enabled with unsaved edits or drift and no issues,
   otherwise greyed with the reason; `model/save.ts`): a preview, Moodle's confirm modal (with learners who lose access),

@@ -177,7 +177,8 @@ final class several_paths_test extends \advanced_testcase {
     }
 
     /**
-     * A shared course does not put a student on another path; without a cohort, who learns in all its courses takes it.
+     * A shared course does not put a student on another path; without a cohort, who learns in all its courses takes it, also when
+     * suspended in one, but not in every one.
      */
     public function test_who_takes_a_path(): void {
         [$a, $b, $c] = $this->courses();
@@ -198,6 +199,9 @@ final class several_paths_test extends \advanced_testcase {
         $gen->enrol_user($teacher->id, $b->id, 'editingteacher');
         $gen->enrol_user($suspended->id, $b->id, 'student');
         $this->assertSame([], api::paths_for_user($teacher->id));
+        $this->assertSame([$free->id], array_column(api::paths_for_user($suspended->id), 'id'));
+        $this->assertSame('B upnext', $this->says($free, $suspended));
+        $gen->enrol_user($suspended->id, $b->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
         $this->assertSame([], api::paths_for_user($suspended->id));
     }
 
@@ -554,7 +558,8 @@ final class several_paths_test extends \advanced_testcase {
     }
 
     /**
-     * Someone a teacher suspended in a course reads why it is closed; one path finished and another not both count right.
+     * A path without a lock leaves out the course a teacher suspended someone in; one path finished and another
+     * not both count right.
      */
     public function test_suspended_and_finished_paths(): void {
         global $DB;
@@ -567,9 +572,7 @@ final class several_paths_test extends \advanced_testcase {
         $enrol = (new lock_enrolment())->instance($b->id, $two->id);
         enrol_get_plugin('self')->update_user_enrol($enrol, $student->id, ENROL_USER_SUSPENDED);
         $this->assertSame('A done', $this->says($one, $student));
-        $this->assertSame('B locked', $this->says($two, $student));
-        $reason = api::path_graph($two->id, $student->id)['steps'][0]['reason'];
-        $this->assertSame(get_string('reason:noaccess', 'local_flow'), $reason);
+        $this->assertSame('', $this->says($two, $student));
     }
 
     /**

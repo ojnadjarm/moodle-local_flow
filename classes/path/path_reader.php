@@ -37,17 +37,21 @@ final class path_reader {
      *
      * @param flow_repository $repository Flow tables
      * @param path_state $state State rules
+     * @param lock_enrolment $locks Lock enrolments
      */
     public function __construct(
         /** @var flow_repository Flow tables. */
         private readonly flow_repository $repository = new flow_repository(),
         /** @var path_state State rules. */
         private readonly path_state $state = new path_state(),
+        /** @var lock_enrolment Lock enrolments. */
+        private readonly lock_enrolment $locks = new lock_enrolment(),
     ) {
     }
 
     /**
-     * Whether a user takes a path: in its cohort, or for a path without one a learner in all of its courses, two at least.
+     * Whether a user takes a path: in its cohort, or for a path without one a learner in all of its courses, two at least; a
+     * teacher's suspension in some of them does not end that.
      *
      * @param flow $path Path
      * @param int $userid User id
@@ -59,15 +63,22 @@ final class path_reader {
         if ($path->cohortid) {
             return cohort_is_member($path->cohortid, $userid);
         }
+        $capability = 'moodle/course:isincompletionreports';
         $in = 0;
+        $active = false;
         foreach ($path->steps() as $step) {
             $context = \context_course::instance($step->instanceid, IGNORE_MISSING);
-            if ($context && !is_enrolled($context, $userid, 'moodle/course:isincompletionreports', true)) {
+            if (!$context) {
+                continue;
+            }
+            $enters = is_enrolled($context, $userid, $capability, true);
+            if (!$enters && !(is_enrolled($context, $userid, $capability) && $this->locks->held($step->instanceid, $userid))) {
                 return false;
             }
-            $in += $context ? 1 : 0;
+            $active = $active || $enters;
+            $in++;
         }
-        return $in > 1;
+        return $active && $in > 1;
     }
 
     /**
@@ -96,7 +107,8 @@ final class path_reader {
     }
 
     /**
-     * The path as a learner sees it; courses the user cannot see are left out.
+     * The path as a learner sees it; courses the user cannot see are left out, and so are those outside the lock where a
+     * teacher suspended them.
      *
      * @param flow $path Path
      * @param int $userid User id
@@ -110,6 +122,7 @@ final class path_reader {
         $rules = [];
         $done = [];
         $enter = [];
+        $held = [];
         foreach ($path->steps() as $step) {
             $course = $DB->get_record('course', ['id' => $step->instanceid]);
             if (!$course) {
@@ -124,10 +137,12 @@ final class path_reader {
             }
             $courses[$course->id] = $course;
             $enter[$course->id] = can_access_course($course, $userid, '', true);
+            $held[$course->id] = !$enter[$course->id] && $this->locks->held((int) $course->id, $userid);
         }
+        $path = $this->without_held($path, $held, $userid);
         $names = array_map(fn($c) => format_string($c->fullname, true, ['context' => \context_course::instance($c->id),
             'escape' => false]), $courses);
-        $states = $this->state->states($path, $done, $names, $enter, $userid, time());
+        $states = $this->state->states($path, $done, $names, $enter, $held, $userid, time());
         $steps = [];
         $order = 0;
         $policy = gates::of($path->accesspolicy);
@@ -147,6 +162,7 @@ final class path_reader {
                 'url' => (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false),
                 'order' => $order++, 'x' => $step->x, 'y' => $step->y, 'state' => $state['state'],
                 'reason' => $state['reason'], 'enforced' => $state['enforced'], 'enter' => $state['enter'],
+                'blocked' => $state['blocked'],
                 'starts' => $starts, 'ends' => $ends,
                 'progress' => $this->progress($course, $rules[$course->id], $done[$course->id], $userid),
                 'enrolled' => is_enrolled(\context_course::instance($course->id), $userid, '', true),
@@ -162,6 +178,37 @@ final class path_reader {
         }
         return ['id' => $path->id, 'name' => format_string($path->name, true, ['escape' => false]), 'enforced' => $enforced,
             'steps' => $steps, 'edges' => $edges];
+    }
+
+    /**
+     * The path without the courses a teacher suspended the learner in, but for those in a locked order: under the lock, or
+     * waited for by a course that is.
+     *
+     * @param flow $path Path
+     * @param bool[] $held Held per course id
+     * @param int $userid User id
+     * @return flow
+     */
+    private function without_held(flow $path, array $held, int $userid): flow {
+        if (!array_filter($held)) {
+            return $path;
+        }
+        $policy = gates::of($path->accesspolicy);
+        $ordered = [];
+        foreach ($path->steps() as $step) {
+            if ($policy->enforced($path, $step, $userid)) {
+                $ordered[$step->instanceid] = true;
+                foreach ($step->gates_of(gate::AFTER) as $gate) {
+                    $ordered += array_fill_keys(array_column($gate->sources, 'id'), true);
+                }
+            }
+        }
+        foreach ($path->steps() as $key => $step) {
+            if (!empty($held[$step->instanceid]) && !isset($ordered[$step->instanceid])) {
+                $path = $path->around_step($key);
+            }
+        }
+        return $path;
     }
 
     /**

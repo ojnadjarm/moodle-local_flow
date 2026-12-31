@@ -103,6 +103,27 @@ final class flow_test extends \basic_testcase {
     }
 
     /**
+     * A course taken out joins up its neighbours: every rule it had, or none, and other ways past it stay.
+     */
+    public function test_around_step(): void {
+        $after = fn(int ...$ids) => gate::after(array_map(fn($id) => new source(source::COURSE, $id), $ids), gate::FINISHED);
+        $flow = new flow(flow::SCOPE_PATH, [
+            new step(step::COURSE, 1),
+            new step(step::COURSE, 2),
+            new step(step::COURSE, 3, [$after(1), $after(2)]),
+            new step(step::COURSE, 4, [$after(3, 1), gate::starts(10)]),
+        ]);
+        $waits = fn(flow $flow) => array_map(
+            fn($gate) => array_column($gate->sources, 'id'),
+            $flow->step('course:4')->gates_of(gate::AFTER)
+        );
+        $this->assertSame([[1], [1, 2]], $waits($flow->around_step('course:3')));
+        $this->assertCount(1, $flow->around_step('course:3')->step('course:4')->gates_of(gate::STARTS));
+        $this->assertSame([], $waits($flow->around_step('course:1')));
+        $this->assertCount(1, $flow->around_step('course:1')->step('course:3')->gates);
+    }
+
+    /**
      * Scope decides which step kinds a flow may hold.
      */
     public function test_scope_guards_kinds(): void {

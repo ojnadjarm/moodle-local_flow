@@ -404,7 +404,7 @@ final class lock_enrolment {
                 continue;
             }
             $opens = $instance->mode === open_gate::POLICY || $this->opens($step, $userid, $rules, $done);
-            if ($opens && ($active || !$this->held($instance, $userid))) {
+            if ($opens && ($active || !$this->held($step->instanceid, $userid))) {
                 $was = $active || !$notify || can_access_course(get_course($step->instanceid), $userid, '', true);
                 if (!$ue) {
                     $plugin->enrol_user($instance, $userid, $instance->roleid);
@@ -426,24 +426,23 @@ final class lock_enrolment {
     }
 
     /**
-     * Whether a teacher suspended a learner in another enrolment of the course. Suspended at its end date, or in a method
-     * where nobody can suspend by hand, is not a teacher's.
+     * Whether a teacher suspended a learner in an enrolment of the course. Suspended by a path, at its end date, or in a
+     * method where nobody can suspend by hand, is not a teacher's.
      *
-     * @param \stdClass $instance The path's instance
+     * @param int $courseid Course id
      * @param int $userid User id
      * @return bool
      */
-    private function held(\stdClass $instance, int $userid): bool {
+    public function held(int $courseid, int $userid): bool {
         global $DB;
-        $others = $DB->get_records_sql("SELECT e.*
+        $instances = $DB->get_records_sql("SELECT e.*
                                           FROM {enrol} e
                                           JOIN {user_enrolments} ue ON ue.enrolid = e.id
                                      LEFT JOIN {local_flow_waiting} w ON w.userenrolmentid = ue.id
-                                         WHERE e.courseid = :courseid AND e.id <> :enrolid AND ue.userid = :userid
-                                               AND ue.status = :suspended AND w.id IS NULL
-                                               AND (ue.timeend = 0 OR ue.timeend > :now)", ['courseid' => $instance->courseid,
-            'enrolid' => $instance->id, 'userid' => $userid, 'suspended' => ENROL_USER_SUSPENDED, 'now' => time()]);
-        return (bool) array_filter($others, fn($other) => enrol_get_plugin($other->enrol)?->allow_manage($other));
+                                         WHERE e.courseid = :courseid AND ue.userid = :userid AND ue.status = :suspended
+                                               AND w.id IS NULL AND (ue.timeend = 0 OR ue.timeend > :now)", [
+            'courseid' => $courseid, 'userid' => $userid, 'suspended' => ENROL_USER_SUSPENDED, 'now' => time()]);
+        return (bool) array_filter($instances, fn($instance) => enrol_get_plugin($instance->enrol)?->allow_manage($instance));
     }
 
     /**
