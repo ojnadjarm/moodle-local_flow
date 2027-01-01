@@ -316,8 +316,9 @@ final class path_service {
                 $wants[] = ['kind' => course_field::KIND, 'targetid' => (int) $course->id, 'label' => $label,
                     'after' => json_encode($merged), 'courseid' => (int) $course->id];
             }
-            if ($path->cohortid) {
-                $after = $this->cohort_after($path, (int) $course->id, $own || $gate->locks($step));
+            // Without self enrolment the lock is refused: the cohort's enrolment stays as it is.
+            if ($path->cohortid && ($own || !$gate->locks($step))) {
+                $after = $this->cohort_after($path, (int) $course->id, $own);
                 $wants[] = ['kind' => enrol_instance::KIND, 'targetid' => (int) $course->id, 'label' => $label,
                     'after' => $after, 'courseid' => (int) $course->id];
             }
@@ -372,23 +373,20 @@ final class path_service {
         }
         $this->writers->get(lock_instance::KIND)->taken_by($wanted->id, $wanted->cohortid);
         $writes = (new planner($this->writers))->plan($this->wants($wanted));
-        return array_map(fn($w) => $w->kind === lock_instance::KIND ? $this->lock_impact($wanted, $w) : $w, $writes);
+        return array_map(fn($w) => $w->kind === lock_instance::KIND ? $this->lock_keeps($wanted, $w) : $w, $writes);
     }
 
     /**
-     * A lock write with the learners who can enter the course now but will not until they finish the course before.
+     * A lock write that tells whether learners keep the course though its turn has not come.
      *
      * @param flow $path Wanted path
      * @param \local_flow\write\planned_write $write Lock write
      * @return \local_flow\write\planned_write
      */
-    private function lock_impact(flow $path, \local_flow\write\planned_write $write): \local_flow\write\planned_write {
+    private function lock_keeps(flow $path, \local_flow\write\planned_write $write): \local_flow\write\planned_write {
         $step = $path->step('course:' . $write->courseid);
-        if (!$step || !$path->cohortid || !gates::of($path->accesspolicy)->locks($step)) {
-            return $write;
-        }
-        [$lose, $sampled] = (new lock_enrolment())->would_lose($path, $step, impact::CAP);
-        return $write->with_impact($lose, 0, $sampled);
+        $locks = $step && $path->cohortid && gates::of($path->accesspolicy)->locks($step);
+        return $locks && (new lock_enrolment())->keeps($path, $step, impact::CAP) ? $write->with_keep() : $write;
     }
 
     /**

@@ -414,8 +414,104 @@ final class several_paths_test extends \advanced_testcase {
         (new lock_enrolment())->sync_path($path->id);
         $this->assertSame('AB', $this->enters($student, $courses));
         $this->assertSame('A upnext, C locked, B open', $this->says($path, $student));
-        $lock = new lock_enrolment();
-        $this->assertSame([0, false], $lock->would_lose($path, $path->step('course:' . $b->id), 10));
+    }
+
+    /**
+     * A lock switched on for a path in use takes no course from who can enter it, with grades and progress, through the tasks,
+     * another save, the other lock, a new order, and off and on again; who joins later and a course added later wait.
+     *
+     * @param string $policy Lock
+     */
+    #[DataProvider('locks')]
+    public function test_lock_on_a_path_in_use(string $policy): void {
+        global $DB;
+        $courses = [$a, $b, $c, $d] = $this->courses('ABCD');
+        $gen = $this->getDataGenerator();
+        [$student, $held, $late] = [$gen->create_user(), $gen->create_user(), $gen->create_user()];
+        $cohort = $this->cohort($student, $held);
+        $path = $this->path('Path', [$a, $b, $c], open_gate::POLICY, $cohort);
+        $this->mark($c, $student);
+        $this->mark($c, $student, COMPLETION_INCOMPLETE);
+        $assign = $gen->create_module('assign', ['course' => $b->id]);
+        $grade = (object) ['userid' => $student->id, 'rawgrade' => 50];
+        grade_update('mod/assign', $b->id, 'mod', 'assign', $assign->id, 0, $grade);
+        $lock = (new lock_enrolment())->instance($c->id, $path->id);
+        enrol_get_plugin('self')->update_user_enrol($lock, $held->id, ENROL_USER_SUSPENDED);
+        $kept = fn() => [
+            $DB->get_records('user_enrolments', ['userid' => $student->id], 'id', 'id, enrolid, status'),
+            $DB->get_records('grade_grades', ['userid' => $student->id], 'id', 'id, itemid, finalgrade'),
+            $DB->get_records('course_modules_completion', ['userid' => $student->id], 'id', 'id, completionstate'),
+        ];
+        $before = $kept();
+        $this->assertCount(3, $before[0]);
+        $holds = function () use ($courses, $student, $held, $kept, $before): void {
+            enrol_cohort_sync(new \null_progress_trace());
+            (new \local_flow\task\sync_locks())->execute();
+            $this->assertSame('ABC', $this->enters($student, $courses));
+            $this->assertSame('AB', $this->enters($held, $courses));
+            $this->assertEquals($before, array_map('array_intersect_key', $kept(), $before));
+        };
+
+        $path = $this->path('Path', [$a, $b, $c], $policy, $cohort, $path->id);
+        $holds();
+        $this->assertSame('A upnext, B open, C open', $this->says($path, $student));
+        $this->path('Path', [$a, $b, $c], $policy, $cohort, $path->id);
+        $holds();
+        cohort_add_member($cohort, $late->id);
+        $this->assertSame('A', $this->enters($late, $courses));
+
+        foreach ([lock_gate::HIDDEN, lock_gate::ENROL, $policy] as $other) {
+            $this->path('Path', [$b, $c, $a], $other, $cohort, $path->id);
+            $holds();
+            $this->assertSame('AB', $this->enters($late, $courses));
+        }
+        $this->path('Path', [$a, $b, $c], open_gate::POLICY, $cohort, $path->id);
+        $path = $this->path('Path', [$a, $b, $c], $policy, $cohort, $path->id);
+        $holds();
+
+        $path = $this->path('Path', [$a, $b, $d, $c], $policy, $cohort, $path->id);
+        $holds();
+        $this->assertSame('A upnext, B open, D locked, C open', $this->says($path, $student));
+        $this->mark($b, $student);
+        $this->assertSame('ABCD', $this->enters($student, $courses));
+    }
+
+    /**
+     * A lock that takes the place of the cohort enrolment a path made while self enrolment was off keeps who is in; where
+     * self enrolment is still off the lock is refused and nothing changes.
+     *
+     * @param string $policy Lock
+     */
+    #[DataProvider('locks')]
+    public function test_lock_in_place_of_a_cohort_enrolment(string $policy): void {
+        global $DB;
+        set_config('enrol_plugins_enabled', 'manual,cohort');
+        $courses = [$a, $b] = $this->courses('AB');
+        $gen = $this->getDataGenerator();
+        [$student, $held, $late] = [$gen->create_user(), $gen->create_user(), $gen->create_user()];
+        $gen->enrol_user($held->id, $b->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $cohort = $this->cohort($student, $held);
+        $path = $this->path('Path', [$a, $b], open_gate::POLICY, $cohort);
+        $this->assertSame('AB', $this->enters($student, $courses));
+        $assign = $gen->create_module('assign', ['course' => $b->id]);
+        $grade = (object) ['userid' => $student->id, 'rawgrade' => 50];
+        grade_update('mod/assign', $b->id, 'mod', 'assign', $assign->id, 0, $grade);
+        $grades = $DB->get_records('grade_grades', ['userid' => $student->id], 'id', 'id, itemid, finalgrade');
+
+        $service = new path_service();
+        $data = ['accesspolicy' => $policy] + $path->to_array();
+        $service->apply($service->wanted($path->id, $data), 2);
+        $this->assertSame('AB', $this->enters($student, $courses));
+
+        set_config('enrol_plugins_enabled', 'manual,cohort,self');
+        $this->path('Path', [$a, $b], $policy, $cohort, $path->id);
+        (new lock_enrolment())->sync_path($path->id);
+        $this->assertFalse($DB->record_exists('enrol', ['enrol' => 'cohort', 'courseid' => $b->id]));
+        $this->assertSame('AB', $this->enters($student, $courses));
+        $this->assertSame('A', $this->enters($held, $courses));
+        $this->assertEquals($grades, $DB->get_records('grade_grades', ['userid' => $student->id], 'id', 'id, itemid, finalgrade'));
+        cohort_add_member($cohort, $late->id);
+        $this->assertSame('A', $this->enters($late, $courses));
     }
 
     /**

@@ -93,6 +93,9 @@ export const losing = (n: number, sampled = false): string =>
 export const gaining = (n: number, sampled = false): string =>
   t(sampled ? (n === 1 ? 'ui:gainsampledone' : 'ui:gainsampled') : n === 1 ? 'ui:gainone' : 'ui:gain', n);
 
+/** Whether a lock among the writes leaves learners in a course whose turn has not come. */
+export const keeps = (writes: PlannedWrite[]): boolean => writes.some((w) => w.keep && !w.conflict && !w.refused);
+
 /** A course's completion in Moodle in one line, e.g. "Course completion is set · 3 of 5 activities have completion conditions". */
 export const health = (course: CourseInfo | undefined): string => {
   if (!course) return '';

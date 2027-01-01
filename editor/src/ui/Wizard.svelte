@@ -14,7 +14,7 @@
   import type { Loaded, PlannedWrite } from '../model/types';
   import { SCREENS, addCourse, blockers, moveCourse, refreshCourses, startWizard, wizardFlow, type Shape } from '../model/wizard';
   import { defaultRule } from '../model/finished';
-  import { day, health, losing } from './viewmodel';
+  import { day, health, keeps } from './viewmodel';
   import { onReturn } from './onreturn';
   import { untrack } from 'svelte';
   import { t } from '../strings';
@@ -29,7 +29,7 @@
   let writes = $state<PlannedWrite[] | null>(null);
   let busy = $state(false);
   let failure = $state('');
-  let lose = 0;
+  let keep = false;
   let dragged = 0;
   let heading = $state<HTMLHeadingElement>();
   const screen = $derived(SCREENS[at] ?? 'shape');
@@ -57,7 +57,7 @@
     try {
       const planned = await gateway.preview('path', id, flow);
       if (show) writes = planned;
-      else lose = planned.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0);
+      else keep = keeps(planned);
       return true;
     } catch (e) {
       failure = (e as Error).message;
@@ -71,8 +71,7 @@
     if (!tried) review();
   };
   const apply = async (): Promise<void> => {
-    const lost = writes ? writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0) : lose;
-    const question = t(wz.courses.length === 1 ? 'ui:wz:confirmone' : 'ui:wz:confirm', wz.courses.length) + (lost ? ` ${losing(lost)}.` : '');
+    const question = t(wz.courses.length === 1 ? 'ui:wz:confirmone' : 'ui:wz:confirm', wz.courses.length) + ((writes ? keeps(writes) : keep) ? ` ${t('ui:keepall')}` : '');
     if (!(await confirm(t('ui:confirmtitle'), question, t('ui:apply')))) return;
     busy = true;
     try {

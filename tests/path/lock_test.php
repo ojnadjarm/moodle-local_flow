@@ -275,7 +275,7 @@ final class lock_test extends \advanced_testcase {
     }
 
     /**
-     * Turning the lock off again gives every learner every course; deleting the path removes the lock enrolments.
+     * Turning the lock off gives every learner every course, kept when it is on again; deleting the path removes its enrolments.
      */
     public function test_switch_off_and_delete(): void {
         global $DB;
@@ -290,7 +290,7 @@ final class lock_test extends \advanced_testcase {
 
         $data = ['accesspolicy' => lock_gate::ENROL] + $path->to_array();
         $service->apply($service->wanted($path->id, $data), 2);
-        $this->assertSame([false, false], $this->access($courses[1], $learner));
+        $this->assertSame([true, true], $this->access($courses[1], $learner));
         $service->delete($path->id, 2);
         $this->assertFalse($DB->record_exists('enrol', ['customchar1' => 'local_flow']));
     }

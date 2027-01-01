@@ -43,6 +43,7 @@
             <p class="lf-change__warn">{w.refused}</p>
           {:else}
             {#if w.lose}<p class="lf-review__lose">{losing(w.lose, w.sampled)}</p>{/if}
+            {#if w.keep}<p class="lf-help">{t('ui:keep')}</p>{/if}
             {#if w.gain}<p class="lf-help">{gaining(w.gain, w.sampled)}</p>{/if}
           {/if}
         </li>

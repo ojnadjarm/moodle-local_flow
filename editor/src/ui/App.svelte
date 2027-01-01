@@ -27,7 +27,7 @@
   import { heldBack } from '../model/held';
   import { validate } from '../model/validate';
   import type { EditorConfig } from '../main';
-  import { conflictKeys, iconOf, losing, nameOf, rows } from './viewmodel';
+  import { conflictKeys, iconOf, keeps, losing, nameOf, rows } from './viewmodel';
   import { onReturn } from './onreturn';
   import { t } from '../strings';
 
@@ -143,7 +143,8 @@
     const text = turningoff ? 'ui:turnoff' : count === 0 ? (repeople ? 'ui:peopleonly' : 'ui:renameonly')
       : count === 1 ? 'ui:confirmone' : 'ui:confirmtext';
     const lose = writes.reduce((n, w) => n + (w.conflict || w.refused ? 0 : w.lose), 0);
-    if (!(await confirm(t('ui:confirmtitle'), t(text, count) + (lose ? ` ${losing(lose)}.` : ''), t('ui:apply')))) return;
+    const impact = (lose ? ` ${losing(lose)}.` : '') + (keeps(writes) ? ` ${t('ui:keepall')}` : '');
+    if (!(await confirm(t('ui:confirmtitle'), t(text, count) + impact, t('ui:apply')))) return;
     const sent = wanted(flow);
     const peopleonly = repeople;
     await run(async () => {

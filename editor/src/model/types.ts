@@ -165,6 +165,7 @@ export interface PlannedWrite {
   lose: number;
   gain: number;
   sampled: boolean;
+  keep: boolean;
 }
 
 export interface ApplyResult {

@@ -56,7 +56,7 @@ describe('step list', () => {
   });
 
   it('maps conflicting writes to step keys', () => {
-    const write = { label: '', now: '', after: '', refused: '', lose: 0, gain: 0, sampled: false, courseid: 2 };
+    const write = { label: '', now: '', after: '', refused: '', lose: 0, gain: 0, sampled: false, keep: false, courseid: 2 };
     expect([...conflictKeys([
       { ...write, kind: 'availability_cm', targetid: 22, conflict: true },
       { ...write, kind: 'availability_section', targetid: 1, conflict: false },

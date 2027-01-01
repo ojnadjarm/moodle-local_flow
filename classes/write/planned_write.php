@@ -44,6 +44,7 @@ final class planned_write {
      * @param int $gain Learners who gain access
      * @param bool $sampled Impact counted on a sample
      * @param string $refused Why Moodle would not keep it, empty when it would
+     * @param bool $keep Learners keep access though the change would not give it to them
      */
     public function __construct(
         /** @var string Kind. */
@@ -72,6 +73,8 @@ final class planned_write {
         public readonly bool $sampled = false,
         /** @var string Why it cannot be written, empty when it can. */
         public readonly string $refused = '',
+        /** @var bool Learners keep access. */
+        public readonly bool $keep = false,
     ) {
     }
 
@@ -111,6 +114,15 @@ final class planned_write {
     }
 
     /**
+     * Copy that tells learners keep the access they have.
+     *
+     * @return self
+     */
+    public function with_keep(): self {
+        return new self(...['keep' => true] + get_object_vars($this));
+    }
+
+    /**
      * Array form for web services.
      *
      * @return array
@@ -120,6 +132,7 @@ final class planned_write {
             'kind' => $this->kind, 'targetid' => $this->targetid, 'label' => $this->label, 'now' => $this->nowwords,
             'after' => $this->afterwords, 'conflict' => $this->conflict, 'courseid' => $this->courseid,
             'lose' => $this->lose, 'gain' => $this->gain, 'sampled' => $this->sampled, 'refused' => $this->refused,
+            'keep' => $this->keep,
         ];
     }
 }

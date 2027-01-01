@@ -28,6 +28,8 @@ use local_flow\model\flow;
 use local_flow\model\gate;
 use local_flow\model\step;
 use local_flow\store\flow_repository;
+use local_flow\store\owned_ledger;
+use local_flow\write\enrol_instance;
 
 /**
  * A path's own enrolment instance per course, a lock or open from the start, and each learner's enrolment in it, worked out
@@ -129,7 +131,7 @@ final class lock_enrolment {
     }
 
     /**
-     * Changes the mode of an instance; a lock on a course that was open closes it for who has not reached it.
+     * Changes the mode of an instance; who can enter the course now stays in.
      *
      * @param \stdClass $instance Instance
      * @param string $mode Policy name
@@ -137,23 +139,25 @@ final class lock_enrolment {
     public function set_mode(\stdClass $instance, string $mode): void {
         global $DB;
         $DB->set_field('enrol', 'customint7', self::MODES[$mode], ['id' => $instance->id]);
-        $path = $this->repository->get((int) $instance->customint8);
-        $step = $path?->step('course:' . $instance->courseid);
-        if ($instance->mode !== open_gate::POLICY || !$step) {
-            return;
-        }
-        $plugin = enrol_get_plugin('self');
-        $rules = $this->rules($path);
-        $active = ['enrolid' => $instance->id, 'status' => ENROL_USER_ACTIVE];
-        foreach ($DB->get_fieldset('user_enrolments', 'userid', $active) as $userid) {
-            $done = [];
-            if ($this->opens($step, (int) $userid, $rules, $done)) {
-                continue;
-            }
-            if ($mode === lock_gate::HIDDEN) {
-                $this->suspend($instance, (int) $userid);
-            } else {
-                $plugin->unenrol_user($instance, $userid);
+    }
+
+    /**
+     * Lets into a path's new enrolment who can enter through the cohort enrolment of the path that it replaces.
+     *
+     * @param int $courseid Course id
+     * @param int $pathid Path id
+     */
+    public function take_in(int $courseid, int $pathid): void {
+        global $DB;
+        $owned = (new owned_ledger())->get($pathid, enrol_instance::KIND, $courseid);
+        $instance = $this->instance($courseid, $pathid);
+        $context = \context_course::instance($courseid);
+        foreach ($owned->ownerdata['instances'] ?? [] as $replaced) {
+            $active = ['enrolid' => $replaced, 'status' => ENROL_USER_ACTIVE];
+            foreach ($DB->get_fieldset('user_enrolments', 'userid', $active) as $userid) {
+                if (is_enrolled($context, (int) $userid, '', true) && !$this->held($courseid, (int) $userid)) {
+                    enrol_get_plugin('self')->enrol_user($instance, $userid, $instance->roleid);
+                }
             }
         }
     }
@@ -204,32 +208,25 @@ final class lock_enrolment {
     }
 
     /**
-     * Learners of the path who can enter a course now and would be held back by the lock; who it let in before stays in.
+     * Whether learners of the path can enter a course now that would still wait behind the lock; they keep it.
      *
      * @param flow $path Path
      * @param step $step Course step
      * @param int $cap Most learners checked
-     * @return array{0: int, 1: bool} [count, sampled]
+     * @return bool
      */
-    public function would_lose(flow $path, step $step, int $cap): array {
+    public function keeps(flow $path, step $step, int $cap): bool {
         global $DB;
-        $userids = $DB->get_fieldset_select('cohort_members', 'userid', 'cohortid = ?', [$path->cohortid]);
-        $sampled = count($userids) > $cap;
-        $context = \context_course::instance($step->instanceid);
+        [$enrolled, $params] = get_enrolled_sql(\context_course::instance($step->instanceid), '', 0, true);
+        $sql = "SELECT cm.userid FROM {cohort_members} cm JOIN ($enrolled) e ON e.id = cm.userid WHERE cm.cohortid = :cohortid";
         $rules = $this->rules($path);
-        $lock = $this->instance($step->instanceid, $path->id);
-        $locked = $lock && $lock->mode !== open_gate::POLICY;
-        $active = ['enrolid' => $locked ? $lock->id : 0, 'status' => ENROL_USER_ACTIVE];
-        $in = $DB->get_records_menu('user_enrolments', $active, '', 'userid, id');
-        $lose = 0;
-        foreach (array_slice($userids, 0, $cap) as $userid) {
+        foreach ($DB->get_records_sql($sql, $params + ['cohortid' => $path->cohortid], 0, $cap) as $member) {
             $done = [];
-            $enters = !isset($in[$userid]) && is_enrolled($context, (int) $userid, '', true);
-            if ($enters && !$this->opens($step, (int) $userid, $rules, $done)) {
-                $lose++;
+            if (!$this->opens($step, (int) $member->userid, $rules, $done)) {
+                return true;
             }
         }
-        return [$lose, $sampled];
+        return false;
     }
 
     /**

@@ -470,7 +470,7 @@ final class suspended_test extends \advanced_testcase {
     }
 
     /**
-     * A lock switched on closes the courses nobody has reached, switched off it opens them, and a suspension outlives both.
+     * A lock switched on leaves who can enter a course in and says so, but not for the suspended; a suspension outlives on and off.
      *
      * @param string $policy Next course lock
      */
@@ -485,10 +485,13 @@ final class suspended_test extends \advanced_testcase {
         }
         $service = new path_service();
         $wanted = $service->wanted($path->id, ['accesspolicy' => $policy] + $path->to_array());
-        $this->assertSame([1], array_values(array_filter(array_map(fn($write) => $write->lose, $service->preview($wanted)))));
+        $this->assertSame([true], array_column(array_map(fn($w) => $w->to_array(), $service->preview($wanted)), 'keep'));
+        cohort_remove_member($cohort, $other->id);
+        $this->assertSame([false], array_column(array_map(fn($w) => $w->to_array(), $service->preview($wanted)), 'keep'));
+        cohort_add_member($cohort, $other->id);
         $this->path($courses, $policy, $cohort, $path->id);
         $this->assertTrue($this->enters($courses[0], $other));
-        $this->assertFalse($this->enters($courses[1], $other));
+        $this->assertTrue($this->enters($courses[1], $other));
         $this->path($courses, open_gate::POLICY, $cohort, $path->id);
         $this->tasks();
         $this->assertTrue($this->enters($courses[1], $other));

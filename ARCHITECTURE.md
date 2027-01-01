@@ -52,7 +52,7 @@ a course's own flow (sections and activities) and a path of courses.
   progress, one Continue; a course Moodle keeps the student out of shows **Locked** and why, with Open it is **Later**.
 - **Several paths**: a path with a cohort is taken by that cohort only, one without by who learns in all of its courses. Moodle's
   answer on access decides: a course open through any path or enrolment is open on every path (**Open**) and is told once;
-  a lock never closes a course again once it opened for a learner, and who leaves the cohort is taken out of the lock the way
+  a lock never closes a course a learner can enter, also when it is switched on for a path in use, and who leaves the cohort is taken out of the lock the way
   the site's cohort enrolment does it (`enrol_cohort/unenrolaction`). Two
   paths may write to one course: each takes back only its own part (`shared_target`), and a cohort enrolment another path
   lives on is handed over to it (`enrol_instance::other_user`).
@@ -65,7 +65,7 @@ a course's own flow (sections and activities) and a path of courses.
   `api`); anywhere else it is left out, with its count, and the courses around it join up.
 - **Uninstall** (`leftovers`): locks and path cohorts become plain Moodle ones; everybody stays in as they are.
 - Every write goes through **Save** (top bar, Ctrl+S; enabled with unsaved edits or drift and no issues,
-  otherwise greyed with the reason; `model/save.ts`): a preview, Moodle's confirm modal (with learners who lose access),
+  otherwise greyed with the reason; `model/save.ts`): a preview, Moodle's confirm modal (with learners who lose access, or that they keep what a new lock would close),
   a revision with before/after per target, "Undo last save" and History. "See what changes" opens the review list
   (Now / After saving) one click away, not as a gate; the wizard's last screen saves the same way. Unsaved edits warn on
   leave (beforeunload). Sheets trap focus and return it to their opener. Deleting a path removes what it wrote (`local_flow_owned`).

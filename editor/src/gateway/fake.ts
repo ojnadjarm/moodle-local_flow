@@ -30,7 +30,7 @@ export class FakeGateway implements FlowGateway {
       .map((s) => ({
         kind: scope === 'course' ? `availability_${s.kind}` : 'enrol_instance', targetid: s.instanceid, label: s.label || stepKey(s),
         now: `${stored.get(stepKey(s))?.gates.length ?? 0} rules`, after: `${s.gates.length} rules`, conflict: false, refused: '',
-        courseid: scope === 'course' ? flow.courseid : s.instanceid, lose: 0, gain: 0, sampled: false,
+        courseid: scope === 'course' ? flow.courseid : s.instanceid, lose: 0, gain: 0, sampled: false, keep: false,
       }));
   }
 

@@ -50,6 +50,7 @@ final class structures {
             'lose' => new external_value(PARAM_INT, 'Learners who lose access'),
             'gain' => new external_value(PARAM_INT, 'Learners who gain access'),
             'sampled' => new external_value(PARAM_BOOL, 'Counts are from a sample'),
+            'keep' => new external_value(PARAM_BOOL, 'Learners keep the access they have'),
         ]);
     }
 

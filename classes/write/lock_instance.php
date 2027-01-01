@@ -132,6 +132,7 @@ final class lock_instance extends shared_target {
         foreach ($want as $pathid => $mode) {
             if (!isset($have[$pathid])) {
                 $this->locks->add($targetid, $pathid, $mode);
+                $this->locks->take_in($targetid, $pathid);
             } else if ($have[$pathid]->mode !== $mode) {
                 $this->locks->set_mode($have[$pathid], $mode);
             }
